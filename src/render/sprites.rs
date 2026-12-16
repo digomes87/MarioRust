@@ -10,6 +10,9 @@ pub struct SpriteAtlas {
     pub mario_super_idle: Texture2D,
     pub mario_super_walk1: Texture2D,
     pub mario_super_jump: Texture2D,
+    pub mario_fire_idle: Texture2D,
+    pub mario_fire_walk1: Texture2D,
+    pub mario_fire_jump: Texture2D,
     pub goomba_walk1: Texture2D,
     pub goomba_walk2: Texture2D,
     pub goomba_squashed: Texture2D,
@@ -17,6 +20,9 @@ pub struct SpriteAtlas {
     pub koopa_walk2: Texture2D,
     pub koopa_shell: Texture2D,
     pub mushroom: Texture2D,
+    pub fire_flower_1: Texture2D,
+    pub fire_flower_2: Texture2D,
+    pub fireball: Texture2D,
     pub coin: Texture2D,
 }
 
@@ -32,6 +38,9 @@ impl SpriteAtlas {
             mario_super_idle: make_texture(MARIO_SUPER_IDLE, mario_palette),
             mario_super_walk1: make_texture(MARIO_SUPER_WALK1, mario_palette),
             mario_super_jump: make_texture(MARIO_SUPER_JUMP, mario_palette),
+            mario_fire_idle: make_texture(MARIO_SUPER_IDLE, fire_mario_palette),
+            mario_fire_walk1: make_texture(MARIO_SUPER_WALK1, fire_mario_palette),
+            mario_fire_jump: make_texture(MARIO_SUPER_JUMP, fire_mario_palette),
             goomba_walk1: make_texture(GOOMBA_WALK1, goomba_palette),
             goomba_walk2: make_texture(GOOMBA_WALK2, goomba_palette),
             goomba_squashed: make_texture(GOOMBA_SQUASHED, goomba_palette),
@@ -39,6 +48,9 @@ impl SpriteAtlas {
             koopa_walk2: make_texture(KOOPA_WALK2, koopa_palette),
             koopa_shell: make_texture(KOOPA_SHELL, koopa_palette),
             mushroom: make_texture(MUSHROOM_SPRITE, mushroom_palette),
+            fire_flower_1: make_texture(FIRE_FLOWER_SPRITE, fire_flower_palette_a),
+            fire_flower_2: make_texture(FIRE_FLOWER_SPRITE, fire_flower_palette_b),
+            fireball: make_texture(FIREBALL_SPRITE, fireball_palette),
             coin: make_texture(COIN_SPRITE, coin_palette),
         }
     }
@@ -77,6 +89,52 @@ fn mario_palette(ch: u8) -> Option<[u8; 4]> {
         b'Y' => Some([252, 216, 48, 255]),
         b'W' => Some([252, 252, 252, 255]),
         b'K' => Some([24, 24, 24, 255]),
+        _ => None,
+    }
+}
+
+fn fire_mario_palette(ch: u8) -> Option<[u8; 4]> {
+    match ch {
+        b'R' => Some([252, 252, 252, 255]),
+        b'B' => Some([228, 44, 28, 255]),
+        b'S' => Some([252, 188, 132, 255]),
+        b'H' => Some([168, 56, 16, 255]),
+        b'Y' => Some([252, 216, 48, 255]),
+        b'W' => Some([252, 252, 252, 255]),
+        b'K' => Some([24, 24, 24, 255]),
+        _ => None,
+    }
+}
+
+fn fire_flower_palette_a(ch: u8) -> Option<[u8; 4]> {
+    match ch {
+        b'O' => Some([236, 68, 24, 255]),
+        b'Y' => Some([252, 208, 48, 255]),
+        b'W' => Some([252, 252, 240, 255]),
+        b'G' => Some([0, 176, 40, 255]),
+        b'L' => Some([120, 232, 80, 255]),
+        b'K' => Some([24, 24, 24, 255]),
+        _ => None,
+    }
+}
+
+fn fire_flower_palette_b(ch: u8) -> Option<[u8; 4]> {
+    match ch {
+        b'O' => Some([252, 208, 48, 255]),
+        b'Y' => Some([252, 252, 240, 255]),
+        b'W' => Some([236, 68, 24, 255]),
+        b'G' => Some([0, 176, 40, 255]),
+        b'L' => Some([120, 232, 80, 255]),
+        b'K' => Some([24, 24, 24, 255]),
+        _ => None,
+    }
+}
+
+fn fireball_palette(ch: u8) -> Option<[u8; 4]> {
+    match ch {
+        b'R' => Some([232, 52, 20, 255]),
+        b'O' => Some([252, 148, 28, 255]),
+        b'Y' => Some([252, 236, 112, 255]),
         _ => None,
     }
 }
@@ -495,4 +553,34 @@ const COIN_SPRITE: &[&str] = &[
     "..OYYYYYYYYO....",
     "...OYYYYYYO.....",
     "....OOOOOO......",
+];
+
+const FIRE_FLOWER_SPRITE: &[&str] = &[
+    "....OOOOOOOO....",
+    "..OOYYYYYYYYOO..",
+    ".OYYWWWWWWWWYYO.",
+    ".OYWWKWKKWKWWYO.",
+    ".OYWWKWKKWKWWYO.",
+    ".OYYWWWWWWWWYYO.",
+    "..OOYYYYYYYYOO..",
+    "....OOOOOOOO....",
+    ".......GG.......",
+    "..GG...GG...GG..",
+    ".GLLG..GG..GLLG.",
+    ".GLLGGGGGGGGLLG.",
+    "..GGGGGGGGGGGG..",
+    "....GGGGGGGG....",
+    "......GGGG......",
+    "................",
+];
+
+const FIREBALL_SPRITE: &[&str] = &[
+    "..RRRR..",
+    ".ROOOOR.",
+    "ROYYYYOR",
+    "ROYYYYOR",
+    "ROYYYYOR",
+    "ROYYYYOR",
+    ".ROOOOR.",
+    "..RRRR..",
 ];

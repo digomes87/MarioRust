@@ -1,4 +1,5 @@
 use play_mario::game::enemy::{Enemy, EnemyKind, EnemyState};
+use play_mario::game::item::{Item, ItemKind};
 use play_mario::game::level::{BlockHitOutcome, EnemySpawn, EnemySpawnKind, TileKind};
 use play_mario::game::player::PlayerSize;
 use play_mario::game::state::{GamePhase, GameState};
@@ -179,4 +180,59 @@ fn i18n_catalogs_load_for_both_locales() {
     assert_eq!(en.hud_world_value, "1-1");
     assert_eq!(pt.hud_world_value, "1-1");
     assert_ne!(en.hud_world, pt.hud_world);
+}
+
+#[test]
+fn super_mario_spawns_fire_flower_from_powerup_block() {
+    let mut state = GameState::new();
+    state.start_new_game();
+    state.player.grow();
+
+    state.player.rect.x = 21.0 * TILE_SIZE + 2.0;
+    state.player.rect.y = 10.0 * TILE_SIZE + 1.0;
+    state.player.vel.y = -180.0;
+    state.player.on_ground = false;
+
+    state.step(&InputState::default(), FIXED_DT);
+
+    assert_eq!(state.items.len(), 1);
+    assert_eq!(state.items[0].kind, ItemKind::FireFlower);
+}
+
+#[test]
+fn fire_mario_shoots_fireball_that_defeats_enemy() {
+    let mut state = GameState::new();
+    state.start_new_game();
+    state.enemies.clear();
+
+    let mut flower = Item::spawn_fire_flower_from_block(4, 12);
+    flower.emerging_target_y = None;
+    flower.rect.x = state.player.rect.x;
+    flower.rect.y = state.player.rect.y;
+    state.items.push(flower);
+
+    state.step(&InputState::default(), FIXED_DT);
+    assert_eq!(state.player.size, PlayerSize::Fire);
+    assert_eq!(state.score, 1000);
+
+    let mut goomba = Enemy::from_spawn(EnemySpawn {
+        kind: EnemySpawnKind::Goomba,
+        tile_x: 6,
+        tile_y: 12,
+    });
+    goomba.active = true;
+    goomba.rect.x = state.player.rect.right() + 28.0;
+    state.enemies.push(goomba);
+
+    let fire_input = InputState {
+        fire_pressed: true,
+        ..Default::default()
+    };
+    state.step(&fire_input, FIXED_DT);
+    assert_eq!(state.fireballs.len(), 1);
+    assert!(state.drain_sounds().contains(&SoundEvent::Fireball));
+
+    step_frames(&mut state, InputState::default(), 20);
+    assert_eq!(state.enemies[0].state, EnemyState::Flipped);
+    assert_eq!(state.score, 1200);
 }

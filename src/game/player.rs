@@ -15,6 +15,7 @@ const INVULNERABLE_DURATION: f32 = 2.0;
 pub enum PlayerSize {
     Small,
     Super,
+    Fire,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -60,7 +61,11 @@ impl Player {
     }
 
     pub fn is_super(&self) -> bool {
-        self.size == PlayerSize::Super
+        matches!(self.size, PlayerSize::Super | PlayerSize::Fire)
+    }
+
+    pub fn can_shoot_fire(&self) -> bool {
+        self.size == PlayerSize::Fire
     }
 
     pub fn is_invulnerable(&self) -> bool {
@@ -68,7 +73,7 @@ impl Player {
     }
 
     pub fn grow(&mut self) -> bool {
-        if self.size == PlayerSize::Super {
+        if self.size != PlayerSize::Small {
             return false;
         }
         let delta_h = SUPER_HEIGHT - SMALL_HEIGHT;
@@ -76,6 +81,15 @@ impl Player {
         self.rect.h = SUPER_HEIGHT;
         self.size = PlayerSize::Super;
         true
+    }
+
+    pub fn grow_to_fire(&mut self) {
+        if self.size == PlayerSize::Small {
+            let delta_h = SUPER_HEIGHT - SMALL_HEIGHT;
+            self.rect.y -= delta_h;
+            self.rect.h = SUPER_HEIGHT;
+        }
+        self.size = PlayerSize::Fire;
     }
 
     pub fn shrink(&mut self) {

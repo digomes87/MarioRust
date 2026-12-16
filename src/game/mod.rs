@@ -1,4 +1,5 @@
 pub mod enemy;
+pub mod fireball;
 pub mod item;
 pub mod level;
 pub mod physics;

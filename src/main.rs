@@ -41,6 +41,7 @@ async fn main() {
         while accumulator >= FIXED_DT {
             state.step(&frame_input, FIXED_DT);
             frame_input.jump_pressed = false;
+            frame_input.fire_pressed = false;
             frame_input.confirm_pressed = false;
             frame_input.restart_pressed = false;
             accumulator -= FIXED_DT;
@@ -64,6 +65,10 @@ fn read_input() -> InputState {
         run: is_key_down(KeyCode::LeftShift)
             || is_key_down(KeyCode::RightShift)
             || is_key_down(KeyCode::X),
+        fire_pressed: is_key_pressed(KeyCode::LeftShift)
+            || is_key_pressed(KeyCode::RightShift)
+            || is_key_pressed(KeyCode::X)
+            || is_key_pressed(KeyCode::F),
         jump_held: is_key_down(KeyCode::Space)
             || is_key_down(KeyCode::Z)
             || is_key_down(KeyCode::Up)
