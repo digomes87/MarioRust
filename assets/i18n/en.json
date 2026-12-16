@@ -1,0 +1,18 @@
+{
+  "window_title": "PlayMario - World 1-1",
+  "hud_mario": "MARIO",
+  "hud_world": "WORLD",
+  "hud_world_value": "1-1",
+  "hud_time": "TIME",
+  "hud_lives": "LIVES",
+  "title_heading": "SUPER MARIO BROS",
+  "title_subtitle": "WORLD 1-1",
+  "title_prompt": "PRESS ENTER OR SPACE TO START",
+  "controls_hint": "ARROWS/WASD: MOVE  SHIFT: RUN  SPACE/Z: JUMP  L: LANG",
+  "game_over_heading": "GAME OVER",
+  "game_over_prompt": "PRESS ENTER OR SPACE TO TRY AGAIN",
+  "stage_clear_heading": "COURSE CLEAR!",
+  "stage_clear_subtitle": "THANK YOU MARIO!",
+  "stage_clear_score": "FINAL SCORE",
+  "stage_clear_prompt": "PRESS ENTER OR SPACE TO PLAY AGAIN"
+}
