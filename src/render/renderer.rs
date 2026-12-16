@@ -5,13 +5,18 @@ use crate::game::item::ItemKind;
 use crate::game::level::{Level, SceneryKind, TileKind};
 use crate::game::player::{PlayerAnim, PlayerSize};
 use crate::game::state::{GamePhase, GameState};
-use crate::game::types::{Direction, TILE_SIZE, VIEWPORT_HEIGHT, VIEWPORT_WIDTH};
+use crate::game::types::{Direction, StageTheme, TILE_SIZE, VIEWPORT_HEIGHT, VIEWPORT_WIDTH};
 use crate::render::sprites::SpriteAtlas;
 
 const SKY_BLUE: Color = Color::from_rgba(92, 148, 252, 255);
+const DARK_BG: Color = Color::from_rgba(8, 8, 12, 255);
 
 pub fn draw_world(state: &GameState, atlas: &SpriteAtlas) {
-    clear_background(SKY_BLUE);
+    let bg = match state.level.theme {
+        StageTheme::Overworld | StageTheme::Athletic => SKY_BLUE,
+        StageTheme::Underground | StageTheme::Castle => DARK_BG,
+    };
+    clear_background(bg);
 
     let camera = Camera2D {
         target: vec2(
@@ -24,13 +29,21 @@ pub fn draw_world(state: &GameState, atlas: &SpriteAtlas) {
     set_camera(&camera);
 
     draw_scenery(&state.level, state.camera_x);
-    draw_castle(&state.level);
-    draw_tiles(&state.level, state.camera_x, state.elapsed_time);
-    draw_flag(state);
+    if state.level.has_castle {
+        draw_castle(&state.level);
+    }
+    draw_tiles(&state.level, state.camera_x, state.elapsed_time, atlas);
+    draw_moving_platforms(&state.level);
+    draw_fire_bars(&state.level, atlas);
+    if state.level.has_flagpole {
+        draw_flag(state);
+    }
+    draw_rescue_character(&state.level, atlas);
     draw_items(state, atlas);
     draw_pop_coins(&state.level, atlas);
     draw_brick_shards(&state.level);
     draw_enemies(state, atlas);
+    draw_boss(state, atlas);
     draw_fireballs(state, atlas);
     draw_player(state, atlas);
     draw_floating_scores(&state.level);
@@ -151,13 +164,18 @@ fn draw_castle(level: &Level) {
 
     let door_x = base_x + 2.0 * TILE_SIZE;
     draw_rectangle(door_x, ground_y - 26.0, TILE_SIZE, 26.0, dark);
-    draw_circle(door_x + TILE_SIZE * 0.5, ground_y - 26.0, TILE_SIZE * 0.5, dark);
+    draw_circle(
+        door_x + TILE_SIZE * 0.5,
+        ground_y - 26.0,
+        TILE_SIZE * 0.5,
+        dark,
+    );
 
     draw_rectangle(tower_x + 8.0, ground_y - main_h - 22.0, 8.0, 12.0, dark);
     draw_rectangle(tower_x + 32.0, ground_y - main_h - 22.0, 8.0, 12.0, dark);
 }
 
-fn draw_tiles(level: &Level, camera_x: f32, elapsed: f32) {
+fn draw_tiles(level: &Level, camera_x: f32, elapsed: f32, atlas: &SpriteAtlas) {
     let start_tx = (camera_x / TILE_SIZE).floor().max(0.0) as usize;
     let end_tx = (((camera_x + VIEWPORT_WIDTH) / TILE_SIZE).ceil() as usize + 1).min(level.width);
 
@@ -169,32 +187,56 @@ fn draw_tiles(level: &Level, camera_x: f32, elapsed: f32) {
             }
             let x = tx as f32 * TILE_SIZE;
             let y = ty as f32 * TILE_SIZE + level.bump_offset(tx, ty);
-            draw_tile(kind, x, y, elapsed);
+            draw_tile(kind, level.theme, x, y, elapsed, atlas);
         }
     }
 }
 
-fn draw_tile(kind: TileKind, x: f32, y: f32, elapsed: f32) {
+fn draw_tile(
+    kind: TileKind,
+    theme: StageTheme,
+    x: f32,
+    y: f32,
+    elapsed: f32,
+    atlas: &SpriteAtlas,
+) {
+    let (ground_base, ground_hi, ground_line) = match theme {
+        StageTheme::Underground => (
+            Color::from_rgba(32, 92, 136, 255),
+            Color::from_rgba(68, 148, 196, 255),
+            Color::from_rgba(12, 36, 60, 255),
+        ),
+        StageTheme::Castle => (
+            Color::from_rgba(116, 116, 124, 255),
+            Color::from_rgba(176, 176, 184, 255),
+            Color::from_rgba(44, 44, 52, 255),
+        ),
+        _ => (
+            Color::from_rgba(184, 80, 32, 255),
+            Color::from_rgba(216, 112, 56, 255),
+            Color::from_rgba(92, 32, 12, 255),
+        ),
+    };
+
     match kind {
         TileKind::Empty => {}
         TileKind::Ground => {
-            draw_rectangle(x, y, TILE_SIZE, TILE_SIZE, Color::from_rgba(184, 80, 32, 255));
-            draw_rectangle(x + 1.0, y + 1.0, 6.0, 6.0, Color::from_rgba(216, 112, 56, 255));
-            draw_rectangle(x + 9.0, y + 1.0, 6.0, 6.0, Color::from_rgba(216, 112, 56, 255));
-            draw_rectangle(x + 1.0, y + 9.0, 9.0, 6.0, Color::from_rgba(216, 112, 56, 255));
-            draw_rectangle_lines(x, y, TILE_SIZE, TILE_SIZE, 1.0, Color::from_rgba(92, 32, 12, 255));
+            draw_rectangle(x, y, TILE_SIZE, TILE_SIZE, ground_base);
+            draw_rectangle(x + 1.0, y + 1.0, 6.0, 6.0, ground_hi);
+            draw_rectangle(x + 9.0, y + 1.0, 6.0, 6.0, ground_hi);
+            draw_rectangle(x + 1.0, y + 9.0, 9.0, 6.0, ground_hi);
+            draw_rectangle_lines(x, y, TILE_SIZE, TILE_SIZE, 1.0, ground_line);
         }
         TileKind::Brick => {
-            draw_rectangle(x, y, TILE_SIZE, TILE_SIZE, Color::from_rgba(184, 72, 28, 255));
-            let mortar = Color::from_rgba(40, 20, 12, 255);
-            draw_line(x, y + 4.0, x + TILE_SIZE, y + 4.0, 1.0, mortar);
-            draw_line(x, y + 8.0, x + TILE_SIZE, y + 8.0, 1.0, mortar);
-            draw_line(x, y + 12.0, x + TILE_SIZE, y + 12.0, 1.0, mortar);
-            draw_line(x + 8.0, y, x + 8.0, y + 4.0, 1.0, mortar);
-            draw_line(x + 4.0, y + 4.0, x + 4.0, y + 8.0, 1.0, mortar);
-            draw_line(x + 12.0, y + 4.0, x + 12.0, y + 8.0, 1.0, mortar);
-            draw_line(x + 8.0, y + 8.0, x + 8.0, y + 12.0, 1.0, mortar);
-            draw_line(x + 4.0, y + 12.0, x + 4.0, y + 16.0, 1.0, mortar);
+            draw_rectangle(x, y, TILE_SIZE, TILE_SIZE, ground_base);
+            draw_line(x, y + 4.0, x + TILE_SIZE, y + 4.0, 1.0, ground_line);
+            draw_line(x, y + 8.0, x + TILE_SIZE, y + 8.0, 1.0, ground_line);
+            draw_line(x, y + 12.0, x + TILE_SIZE, y + 12.0, 1.0, ground_line);
+            draw_line(x + 8.0, y, x + 8.0, y + 4.0, 1.0, ground_line);
+            draw_line(x + 4.0, y + 4.0, x + 4.0, y + 8.0, 1.0, ground_line);
+            draw_line(x + 12.0, y + 4.0, x + 12.0, y + 8.0, 1.0, ground_line);
+            draw_line(x + 8.0, y + 8.0, x + 8.0, y + 12.0, 1.0, ground_line);
+            draw_line(x + 4.0, y + 12.0, x + 4.0, y + 16.0, 1.0, ground_line);
         }
         TileKind::QuestionCoin | TileKind::QuestionPowerUp | TileKind::QuestionMultiCoin(_) => {
             let pulse = (elapsed * 5.0).sin() * 0.5 + 0.5;
@@ -221,7 +263,14 @@ fn draw_tile(kind: TileKind, x: f32, y: f32, elapsed: f32) {
         }
         TileKind::UsedBlock => {
             draw_rectangle(x, y, TILE_SIZE, TILE_SIZE, Color::from_rgba(148, 96, 56, 255));
-            draw_rectangle_lines(x, y, TILE_SIZE, TILE_SIZE, 1.0, Color::from_rgba(56, 32, 16, 255));
+            draw_rectangle_lines(
+                x,
+                y,
+                TILE_SIZE,
+                TILE_SIZE,
+                1.0,
+                Color::from_rgba(56, 32, 16, 255),
+            );
             let rivet = Color::from_rgba(68, 40, 20, 255);
             draw_rectangle(x + 2.0, y + 2.0, 2.0, 2.0, rivet);
             draw_rectangle(x + 12.0, y + 2.0, 2.0, 2.0, rivet);
@@ -229,16 +278,16 @@ fn draw_tile(kind: TileKind, x: f32, y: f32, elapsed: f32) {
             draw_rectangle(x + 12.0, y + 12.0, 2.0, 2.0, rivet);
         }
         TileKind::HardBlock => {
-            draw_rectangle(x, y, TILE_SIZE, TILE_SIZE, Color::from_rgba(176, 92, 48, 255));
-            draw_line(x, y, x + TILE_SIZE, y, 2.0, Color::from_rgba(240, 176, 128, 255));
-            draw_line(x, y, x, y + TILE_SIZE, 2.0, Color::from_rgba(240, 176, 128, 255));
+            draw_rectangle(x, y, TILE_SIZE, TILE_SIZE, ground_base);
+            draw_line(x, y, x + TILE_SIZE, y, 2.0, ground_hi);
+            draw_line(x, y, x, y + TILE_SIZE, 2.0, ground_hi);
             draw_line(
                 x,
                 y + TILE_SIZE - 1.0,
                 x + TILE_SIZE,
                 y + TILE_SIZE - 1.0,
                 2.0,
-                Color::from_rgba(80, 32, 12, 255),
+                ground_line,
             );
             draw_line(
                 x + TILE_SIZE - 1.0,
@@ -246,26 +295,56 @@ fn draw_tile(kind: TileKind, x: f32, y: f32, elapsed: f32) {
                 x + TILE_SIZE - 1.0,
                 y + TILE_SIZE,
                 2.0,
-                Color::from_rgba(80, 32, 12, 255),
+                ground_line,
             );
         }
         TileKind::PipeTopLeft => {
             draw_rectangle(x, y, TILE_SIZE, TILE_SIZE, Color::from_rgba(0, 168, 0, 255));
-            draw_rectangle(x + 2.0, y + 2.0, 4.0, TILE_SIZE - 4.0, Color::from_rgba(128, 232, 64, 255));
+            draw_rectangle(
+                x + 2.0,
+                y + 2.0,
+                4.0,
+                TILE_SIZE - 4.0,
+                Color::from_rgba(128, 232, 64, 255),
+            );
             draw_rectangle_lines(x, y, TILE_SIZE, TILE_SIZE, 1.0, Color::from_rgba(0, 68, 0, 255));
         }
         TileKind::PipeTopRight => {
             draw_rectangle(x, y, TILE_SIZE, TILE_SIZE, Color::from_rgba(0, 140, 0, 255));
-            draw_rectangle(x + 10.0, y + 2.0, 4.0, TILE_SIZE - 4.0, Color::from_rgba(0, 96, 0, 255));
+            draw_rectangle(
+                x + 10.0,
+                y + 2.0,
+                4.0,
+                TILE_SIZE - 4.0,
+                Color::from_rgba(0, 96, 0, 255),
+            );
             draw_rectangle_lines(x, y, TILE_SIZE, TILE_SIZE, 1.0, Color::from_rgba(0, 68, 0, 255));
         }
         TileKind::PipeBodyLeft => {
-            draw_rectangle(x + 2.0, y, TILE_SIZE - 2.0, TILE_SIZE, Color::from_rgba(0, 168, 0, 255));
-            draw_rectangle(x + 4.0, y, 4.0, TILE_SIZE, Color::from_rgba(128, 232, 64, 255));
+            draw_rectangle(
+                x + 2.0,
+                y,
+                TILE_SIZE - 2.0,
+                TILE_SIZE,
+                Color::from_rgba(0, 168, 0, 255),
+            );
+            draw_rectangle(
+                x + 4.0,
+                y,
+                4.0,
+                TILE_SIZE,
+                Color::from_rgba(128, 232, 64, 255),
+            );
             draw_line(x + 2.0, y, x + 2.0, y + TILE_SIZE, 1.0, Color::from_rgba(0, 68, 0, 255));
         }
         TileKind::PipeBodyRight => {
-            draw_rectangle(x, y, TILE_SIZE - 2.0, TILE_SIZE, Color::from_rgba(0, 140, 0, 255));
+            draw_rectangle(
+                x,
+                y,
+                TILE_SIZE - 2.0,
+                TILE_SIZE,
+                Color::from_rgba(0, 140, 0, 255),
+            );
             draw_rectangle(x + 8.0, y, 4.0, TILE_SIZE, Color::from_rgba(0, 96, 0, 255));
             draw_line(
                 x + TILE_SIZE - 2.0,
@@ -283,6 +362,168 @@ fn draw_tile(kind: TileKind, x: f32, y: f32, elapsed: f32) {
         TileKind::FlagpoleShaft => {
             draw_rectangle(x + 7.0, y, 2.0, TILE_SIZE, Color::from_rgba(128, 224, 96, 255));
         }
+        TileKind::Coin => {
+            let bob = (elapsed * 6.0 + x * 0.1).sin() * 1.5;
+            draw_texture_ex(
+                &atlas.coin,
+                x + 3.0,
+                y + 2.0 + bob,
+                WHITE,
+                DrawTextureParams {
+                    dest_size: Some(Vec2::new(10.0, 12.0)),
+                    ..Default::default()
+                },
+            );
+        }
+        TileKind::TreetopLeft | TileKind::TreetopMid | TileKind::TreetopRight => {
+            let cap = Color::from_rgba(220, 112, 40, 255);
+            let highlight = Color::from_rgba(252, 180, 96, 255);
+            let border = Color::from_rgba(124, 52, 16, 255);
+            draw_rectangle(x, y, TILE_SIZE, TILE_SIZE, cap);
+            draw_rectangle(x, y + 1.0, TILE_SIZE, 4.0, highlight);
+            draw_rectangle_lines(x, y, TILE_SIZE, TILE_SIZE, 1.0, border);
+        }
+        TileKind::TreeTrunk => {
+            draw_rectangle(x + 2.0, y, TILE_SIZE - 4.0, TILE_SIZE, Color::from_rgba(148, 84, 40, 255));
+            draw_line(
+                x + 6.0,
+                y,
+                x + 6.0,
+                y + TILE_SIZE,
+                1.0,
+                Color::from_rgba(104, 52, 20, 255),
+            );
+        }
+        TileKind::Lava => {
+            let wave = (elapsed * 5.0 + x * 0.15).sin() * 2.0;
+            draw_rectangle(x, y, TILE_SIZE, TILE_SIZE, Color::from_rgba(216, 40, 16, 255));
+            draw_rectangle(
+                x,
+                y + wave.max(0.0),
+                TILE_SIZE,
+                4.0,
+                Color::from_rgba(252, 152, 32, 255),
+            );
+        }
+        TileKind::Bridge => {
+            draw_rectangle(x, y + 4.0, TILE_SIZE, 8.0, Color::from_rgba(208, 120, 36, 255));
+            draw_line(x, y + 4.0, x + TILE_SIZE, y + 4.0, 1.5, Color::from_rgba(252, 208, 96, 255));
+            draw_line(x + 4.0, y + 4.0, x + 4.0, y + 12.0, 1.0, Color::from_rgba(116, 52, 12, 255));
+            draw_line(x + 12.0, y + 4.0, x + 12.0, y + 12.0, 1.0, Color::from_rgba(116, 52, 12, 255));
+        }
+        TileKind::Axe => {
+            let bob = (elapsed * 7.0).sin() * 1.5;
+            draw_texture_ex(
+                &atlas.axe,
+                x,
+                y + bob,
+                WHITE,
+                DrawTextureParams {
+                    dest_size: Some(Vec2::new(TILE_SIZE, TILE_SIZE)),
+                    ..Default::default()
+                },
+            );
+        }
+    }
+}
+
+fn draw_moving_platforms(level: &Level) {
+    for platform in &level.moving_platforms {
+        draw_rectangle(
+            platform.rect.x,
+            platform.rect.y,
+            platform.rect.w,
+            platform.rect.h,
+            Color::from_rgba(232, 140, 36, 255),
+        );
+        draw_rectangle(
+            platform.rect.x + 1.0,
+            platform.rect.y + 1.0,
+            platform.rect.w - 2.0,
+            2.0,
+            Color::from_rgba(252, 216, 120, 255),
+        );
+        draw_rectangle_lines(
+            platform.rect.x,
+            platform.rect.y,
+            platform.rect.w,
+            platform.rect.h,
+            1.0,
+            Color::from_rgba(108, 48, 12, 255),
+        );
+    }
+}
+
+fn draw_fire_bars(level: &Level, atlas: &SpriteAtlas) {
+    for bar in &level.fire_bars {
+        draw_circle(bar.pivot.x, bar.pivot.y, 3.0, Color::from_rgba(252, 204, 60, 255));
+        for orb in bar.orb_rects() {
+            draw_texture_ex(
+                &atlas.fireball,
+                orb.x,
+                orb.y,
+                WHITE,
+                DrawTextureParams {
+                    dest_size: Some(Vec2::new(orb.w, orb.h)),
+                    ..Default::default()
+                },
+            );
+        }
+    }
+}
+
+fn draw_rescue_character(level: &Level, atlas: &SpriteAtlas) {
+    if let Some(pos) = level.rescue_pos {
+        draw_texture_ex(
+            &atlas.princess,
+            pos.x,
+            pos.y,
+            WHITE,
+            DrawTextureParams {
+                dest_size: Some(Vec2::new(16.0, 24.0)),
+                ..Default::default()
+            },
+        );
+    }
+}
+
+fn draw_boss(state: &GameState, atlas: &SpriteAtlas) {
+    if let Some(boss) = &state.boss
+        && boss.active
+    {
+        let texture = if (boss.anim_timer as usize).is_multiple_of(2) {
+            &atlas.bowser_1
+        } else {
+            &atlas.bowser_2
+        };
+        draw_texture_ex(
+            texture,
+            boss.rect.x,
+            boss.rect.y,
+            WHITE,
+            DrawTextureParams {
+                dest_size: Some(Vec2::new(boss.rect.w, boss.rect.h)),
+                flip_y: boss.defeated,
+                ..Default::default()
+            },
+        );
+    }
+
+    for flame in &state.boss_flames {
+        if !flame.alive {
+            continue;
+        }
+        draw_texture_ex(
+            &atlas.bowser_flame,
+            flame.rect.x,
+            flame.rect.y,
+            WHITE,
+            DrawTextureParams {
+                dest_size: Some(Vec2::new(flame.rect.w, flame.rect.h)),
+                flip_y: (flame.anim_timer as usize).is_multiple_of(2),
+                ..Default::default()
+            },
+        );
     }
 }
 
@@ -295,7 +536,12 @@ fn draw_flag(state: &GameState) {
         Vec2::new(pole_x, flag_y + 12.0),
         Color::from_rgba(248, 248, 248, 255),
     );
-    draw_circle(pole_x - 5.0, flag_y + 6.0, 2.2, Color::from_rgba(0, 168, 0, 255));
+    draw_circle(
+        pole_x - 5.0,
+        flag_y + 6.0,
+        2.2,
+        Color::from_rgba(0, 168, 0, 255),
+    );
 }
 
 fn draw_items(state: &GameState, atlas: &SpriteAtlas) {

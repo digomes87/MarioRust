@@ -4,6 +4,79 @@ pub const VIEWPORT_WIDTH: f32 = 320.0;
 pub const VIEWPORT_HEIGHT: f32 = 240.0;
 pub const FIXED_DT: f32 = 1.0 / 60.0;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum StageId {
+    World1_1,
+    World1_2,
+    World1_3,
+    World1_4,
+}
+
+impl StageId {
+    pub const ALL: [StageId; 4] = [
+        StageId::World1_1,
+        StageId::World1_2,
+        StageId::World1_3,
+        StageId::World1_4,
+    ];
+
+    pub fn code(self) -> &'static str {
+        match self {
+            StageId::World1_1 => "1-1",
+            StageId::World1_2 => "1-2",
+            StageId::World1_3 => "1-3",
+            StageId::World1_4 => "1-4",
+        }
+    }
+
+    pub fn next(self) -> Option<Self> {
+        match self {
+            StageId::World1_1 => Some(StageId::World1_2),
+            StageId::World1_2 => Some(StageId::World1_3),
+            StageId::World1_3 => Some(StageId::World1_4),
+            StageId::World1_4 => None,
+        }
+    }
+
+    pub fn cycle_next(self) -> Self {
+        self.next().unwrap_or(StageId::World1_1)
+    }
+
+    pub fn cycle_prev(self) -> Self {
+        match self {
+            StageId::World1_1 => StageId::World1_4,
+            StageId::World1_2 => StageId::World1_1,
+            StageId::World1_3 => StageId::World1_2,
+            StageId::World1_4 => StageId::World1_3,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum StageTheme {
+    Overworld,
+    Underground,
+    Athletic,
+    Castle,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum BgmTrack {
+    Overworld,
+    Underground,
+    Castle,
+}
+
+impl StageTheme {
+    pub fn bgm_track(self) -> BgmTrack {
+        match self {
+            StageTheme::Overworld | StageTheme::Athletic => BgmTrack::Overworld,
+            StageTheme::Underground => BgmTrack::Underground,
+            StageTheme::Castle => BgmTrack::Castle,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Vec2f {
     pub x: f32,
@@ -87,6 +160,8 @@ impl Direction {
 pub struct InputState {
     pub left: bool,
     pub right: bool,
+    pub left_pressed: bool,
+    pub right_pressed: bool,
     pub run: bool,
     pub fire_pressed: bool,
     pub jump_held: bool,
@@ -104,6 +179,8 @@ pub enum SoundEvent {
     PowerUpAppear,
     PowerUpCollect,
     Fireball,
+    BowserFire,
+    BridgeCollapse,
     Stomp,
     Kick,
     Shrink,

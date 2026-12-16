@@ -23,11 +23,10 @@ pub struct TextCatalog {
     pub window_title: String,
     pub hud_mario: String,
     pub hud_world: String,
-    pub hud_world_value: String,
     pub hud_time: String,
     pub hud_lives: String,
     pub title_heading: String,
-    pub title_subtitle: String,
+    pub title_stage_select: String,
     pub title_prompt: String,
     pub controls_hint: String,
     pub game_over_heading: String,
@@ -36,6 +35,9 @@ pub struct TextCatalog {
     pub stage_clear_subtitle: String,
     pub stage_clear_score: String,
     pub stage_clear_prompt: String,
+    pub world_clear_heading: String,
+    pub world_clear_subtitle: String,
+    pub world_clear_prompt: String,
 }
 
 impl TextCatalog {

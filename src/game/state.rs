@@ -1,24 +1,33 @@
+use crate::game::boss::{Bowser, BowserFlame};
+use crate::game::build_stage;
 use crate::game::enemy::{Enemy, EnemyState};
 use crate::game::fireball::Fireball;
 use crate::game::item::{Item, ItemKind};
-use crate::game::level::{BlockHitOutcome, Level};
+use crate::game::level::{BlockHitOutcome, Level, TileKind};
 use crate::game::physics::{GRAVITY_FALL, MAX_FALL_SPEED, STOMP_BOUNCE_VELOCITY, move_and_collide};
-use crate::game::player::Player;
-use crate::game::types::{Direction, InputState, SoundEvent, TILE_SIZE, VIEWPORT_WIDTH, Vec2f};
-use crate::game::world_1_1::build_world_1_1;
+use crate::game::player::{Player, PlayerSize};
+use crate::game::types::{
+    Direction, InputState, RectF, SoundEvent, StageId, TILE_SIZE, VIEWPORT_WIDTH, Vec2f,
+};
 
 const INITIAL_LIVES: u8 = 3;
 const INITIAL_TIME: f32 = 400.0;
 const ENEMY_ACTIVATE_MARGIN: f32 = 32.0;
-const DYING_DURATION: f32 = 2.2;
+const DYING_DURATION: f32 = 2.0;
+const STAGE_INTRO_DURATION: f32 = 1.4;
+const BRIDGE_TILE_STEP_TIME: f32 = 0.07;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GamePhase {
     Title,
+    StageIntro,
     Playing,
     FlagpoleSlide,
     WalkingToCastle,
+    BridgeCollapse,
+    WalkingToRescue,
     StageClear,
+    WorldClear,
     Dying,
     GameOver,
 }
@@ -27,11 +36,16 @@ pub enum GamePhase {
 pub struct GameState {
     pub phase: GamePhase,
     pub phase_timer: f32,
+    pub selected_stage: StageId,
+    pub stage_id: StageId,
     pub level: Level,
     pub player: Player,
     pub enemies: Vec<Enemy>,
     pub items: Vec<Item>,
     pub fireballs: Vec<Fireball>,
+    pub boss: Option<Bowser>,
+    pub boss_flames: Vec<BowserFlame>,
+    pub bridge_collapse_timer: f32,
     pub camera_x: f32,
     pub score: u32,
     pub coins: u32,
@@ -50,7 +64,13 @@ impl Default for GameState {
 
 impl GameState {
     pub fn new() -> Self {
-        let level = build_world_1_1();
+        let mut state = Self::new_for_stage(StageId::World1_1);
+        state.phase = GamePhase::Title;
+        state
+    }
+
+    pub fn new_for_stage(stage_id: StageId) -> Self {
+        let level = build_stage(stage_id);
         let player = Player::new(level.player_spawn);
         let enemies = level
             .enemy_spawns
@@ -58,16 +78,22 @@ impl GameState {
             .copied()
             .map(Enemy::from_spawn)
             .collect();
+        let boss = level.boss_spawn.map(Bowser::new);
         let flag_y = (level.flagpole_top_y as f32 + 0.5) * TILE_SIZE;
 
         Self {
-            phase: GamePhase::Title,
+            phase: GamePhase::Playing,
             phase_timer: 0.0,
+            selected_stage: stage_id,
+            stage_id,
             level,
             player,
             enemies,
             items: Vec::new(),
             fireballs: Vec::new(),
+            boss,
+            boss_flames: Vec::new(),
+            bridge_collapse_timer: 0.0,
             camera_x: 0.0,
             score: 0,
             coins: 0,
@@ -80,16 +106,32 @@ impl GameState {
     }
 
     pub fn start_new_game(&mut self) {
+        self.start_stage_fresh(self.selected_stage);
+    }
+
+    pub fn start_stage_fresh(&mut self, stage_id: StageId) {
         self.score = 0;
         self.coins = 0;
         self.lives = INITIAL_LIVES;
-        self.reset_stage();
+        self.stage_id = stage_id;
+        self.selected_stage = stage_id;
+        self.load_stage(stage_id, PlayerSize::Small);
         self.phase = GamePhase::Playing;
     }
 
-    pub fn reset_stage(&mut self) {
-        self.level = build_world_1_1();
+    pub fn load_stage(&mut self, stage_id: StageId, keep_size: PlayerSize) {
+        self.stage_id = stage_id;
+        self.level = build_stage(stage_id);
         self.player = Player::new(self.level.player_spawn);
+        match keep_size {
+            PlayerSize::Small => {}
+            PlayerSize::Super => {
+                self.player.grow();
+            }
+            PlayerSize::Fire => {
+                self.player.grow_to_fire();
+            }
+        }
         self.enemies = self
             .level
             .enemy_spawns
@@ -99,6 +141,9 @@ impl GameState {
             .collect();
         self.items.clear();
         self.fireballs.clear();
+        self.boss = self.level.boss_spawn.map(Bowser::new);
+        self.boss_flames.clear();
+        self.bridge_collapse_timer = 0.0;
         self.camera_x = 0.0;
         self.time_remaining = INITIAL_TIME;
         self.flag_y = (self.level.flagpole_top_y as f32 + 0.5) * TILE_SIZE;
@@ -113,30 +158,64 @@ impl GameState {
         self.elapsed_time += dt;
 
         if input.restart_pressed && self.phase != GamePhase::Title {
-            self.start_new_game();
+            self.start_stage_fresh(self.stage_id);
             return;
         }
 
         match self.phase {
             GamePhase::Title => {
+                if input.left_pressed {
+                    self.selected_stage = self.selected_stage.cycle_prev();
+                    self.load_stage(self.selected_stage, PlayerSize::Small);
+                } else if input.right_pressed {
+                    self.selected_stage = self.selected_stage.cycle_next();
+                    self.load_stage(self.selected_stage, PlayerSize::Small);
+                }
                 if input.confirm_pressed || input.jump_pressed {
                     self.start_new_game();
+                }
+            }
+            GamePhase::StageIntro => {
+                self.phase_timer += dt;
+                if self.phase_timer >= STAGE_INTRO_DURATION
+                    || input.confirm_pressed
+                    || input.jump_pressed
+                {
+                    self.phase = GamePhase::Playing;
+                    self.phase_timer = 0.0;
                 }
             }
             GamePhase::Playing => self.step_playing(input, dt),
             GamePhase::FlagpoleSlide => self.step_flagpole_slide(dt),
             GamePhase::WalkingToCastle => self.step_walking_to_castle(dt),
+            GamePhase::BridgeCollapse => self.step_bridge_collapse(dt),
+            GamePhase::WalkingToRescue => self.step_walking_to_rescue(dt),
             GamePhase::StageClear => {
                 self.phase_timer += dt;
+                if self.phase_timer >= 1.6 || input.confirm_pressed || input.jump_pressed {
+                    if let Some(next_stage) = self.stage_id.next() {
+                        let keep_size = self.player.size;
+                        self.load_stage(next_stage, keep_size);
+                        self.phase = GamePhase::StageIntro;
+                        self.phase_timer = 0.0;
+                    } else {
+                        self.phase = GamePhase::WorldClear;
+                        self.phase_timer = 0.0;
+                    }
+                }
+            }
+            GamePhase::WorldClear => {
+                self.phase_timer += dt;
                 if input.confirm_pressed || input.jump_pressed {
-                    self.start_new_game();
+                    self.selected_stage = StageId::World1_1;
+                    self.start_stage_fresh(StageId::World1_1);
                 }
             }
             GamePhase::Dying => self.step_dying(dt),
             GamePhase::GameOver => {
                 self.phase_timer += dt;
                 if input.confirm_pressed || input.jump_pressed {
-                    self.start_new_game();
+                    self.start_stage_fresh(self.stage_id);
                 }
             }
         }
@@ -149,6 +228,9 @@ impl GameState {
             return;
         }
 
+        self.level.update_effects(dt);
+
+        let prev_bottom = self.player.rect.bottom();
         self.player.update_timers(dt);
         if self.player.apply_input(input, dt) {
             self.sound_events.push(SoundEvent::Jump);
@@ -176,6 +258,8 @@ impl GameState {
         );
         self.player.on_ground = moved.on_ground;
 
+        self.resolve_moving_platform_landing(prev_bottom);
+
         if let Some((tx, ty)) = moved.hit_ceiling_tile {
             self.handle_block_hit(tx, ty);
         }
@@ -185,19 +269,262 @@ impl GameState {
             return;
         }
 
+        self.collect_overlapping_coins();
+        if self.check_lava_touch() {
+            self.trigger_player_death();
+            return;
+        }
+
         self.update_camera();
         self.activate_nearby_enemies();
         self.update_items(dt);
         self.update_fireballs(dt);
         self.update_enemies(dt);
+        self.update_boss(dt);
+
         self.resolve_player_item_collisions();
         self.resolve_fireball_enemy_collisions();
+        self.resolve_fireball_boss_collisions();
         self.resolve_enemy_shell_collisions();
         self.resolve_player_enemy_collisions();
-        self.level.update_effects(dt);
+        self.resolve_fire_bar_collisions();
+        self.resolve_player_boss_collisions();
 
         if self.phase == GamePhase::Playing {
-            self.check_flagpole_reach();
+            if self.level.has_flagpole {
+                self.check_flagpole_reach();
+            } else {
+                self.check_axe_reach();
+            }
+        }
+    }
+
+    fn resolve_moving_platform_landing(&mut self, prev_bottom: f32) {
+        if self.player.vel.y < 0.0 {
+            return;
+        }
+        for platform in &self.level.moving_platforms {
+            let overlaps_x = self.player.rect.right() > platform.rect.left() + 1.0
+                && self.player.rect.left() < platform.rect.right() - 1.0;
+            if !overlaps_x {
+                continue;
+            }
+            let platform_prev_top = platform.rect.top() - platform.delta.y;
+            let was_above = prev_bottom <= platform_prev_top + 6.0;
+            let crossed_top = self.player.rect.bottom() >= platform.rect.top() - 1.0
+                && self.player.rect.bottom() <= platform.rect.bottom() + 6.0;
+            if was_above && crossed_top {
+                self.player.rect.y = platform.rect.top() - self.player.rect.h;
+                self.player.rect.x = (self.player.rect.x + platform.delta.x).max(self.camera_x);
+                self.player.vel.y = 0.0;
+                self.player.on_ground = true;
+                return;
+            }
+        }
+    }
+
+    fn collect_overlapping_coins(&mut self) {
+        let left = (self.player.rect.left() / TILE_SIZE).floor() as i32;
+        let right = ((self.player.rect.right() - 0.01) / TILE_SIZE).floor() as i32;
+        let top = (self.player.rect.top() / TILE_SIZE).floor() as i32;
+        let bottom = ((self.player.rect.bottom() - 0.01) / TILE_SIZE).floor() as i32;
+
+        for ty in top..=bottom {
+            for tx in left..=right {
+                if tx >= 0
+                    && ty >= 0
+                    && self.level.get_tile(tx, ty) == TileKind::Coin
+                {
+                    self.level.set_tile(tx as usize, ty as usize, TileKind::Empty);
+                    self.add_coin();
+                    self.score += 200;
+                    self.sound_events.push(SoundEvent::Coin);
+                }
+            }
+        }
+    }
+
+    fn check_lava_touch(&self) -> bool {
+        let left = (self.player.rect.left() / TILE_SIZE).floor() as i32;
+        let right = ((self.player.rect.right() - 0.01) / TILE_SIZE).floor() as i32;
+        let top = (self.player.rect.top() / TILE_SIZE).floor() as i32;
+        let bottom = ((self.player.rect.bottom() - 0.01) / TILE_SIZE).floor() as i32;
+
+        for ty in top..=bottom {
+            for tx in left..=right {
+                if self.level.get_tile(tx, ty) == TileKind::Lava {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    fn resolve_fire_bar_collisions(&mut self) {
+        if self.phase != GamePhase::Playing {
+            return;
+        }
+        for bar in &self.level.fire_bars {
+            for orb in bar.orb_rects() {
+                if self.player.rect.intersects(&orb) {
+                    self.damage_player();
+                    return;
+                }
+            }
+        }
+    }
+
+    fn update_boss(&mut self, dt: f32) {
+        if let Some(boss) = &mut self.boss {
+            if !boss.active && boss.rect.left() <= self.camera_x + VIEWPORT_WIDTH + 32.0 {
+                boss.active = true;
+            }
+            if let Some(flame) = boss.update(&self.level, dt) {
+                self.boss_flames.push(flame);
+                self.sound_events.push(SoundEvent::BowserFire);
+            }
+        }
+
+        for flame in &mut self.boss_flames {
+            flame.update(self.camera_x, dt);
+        }
+        self.boss_flames.retain(|f| f.alive);
+    }
+
+    fn resolve_fireball_boss_collisions(&mut self) {
+        let Some(boss) = &mut self.boss else {
+            return;
+        };
+        if !boss.active || boss.defeated {
+            return;
+        }
+        for fireball in &mut self.fireballs {
+            if !fireball.alive {
+                continue;
+            }
+            if fireball.rect.intersects(&boss.rect) {
+                fireball.alive = false;
+                self.sound_events.push(SoundEvent::Kick);
+                if boss.take_fireball_hit() {
+                    self.score += 5000;
+                    self.level.add_floating_score(
+                        Vec2f::new(boss.rect.x, boss.rect.y - 8.0),
+                        "5000",
+                    );
+                }
+            }
+        }
+        self.fireballs.retain(|fb| fb.alive);
+    }
+
+    fn resolve_player_boss_collisions(&mut self) {
+        if self.phase != GamePhase::Playing {
+            return;
+        }
+        if let Some(boss) = &self.boss
+            && boss.active
+            && !boss.defeated
+            && self.player.rect.intersects(&boss.rect)
+        {
+            self.damage_player();
+            return;
+        }
+        for flame in &self.boss_flames {
+            if flame.alive && self.player.rect.intersects(&flame.rect) {
+                self.damage_player();
+                return;
+            }
+        }
+    }
+
+    fn check_axe_reach(&mut self) {
+        let Some((ax, ay)) = self.level.axe_tile else {
+            return;
+        };
+        let axe_rect = RectF::new(
+            ax as f32 * TILE_SIZE,
+            ay as f32 * TILE_SIZE,
+            TILE_SIZE,
+            TILE_SIZE,
+        );
+        if !self.player.rect.intersects(&axe_rect) {
+            return;
+        }
+
+        self.level.set_tile(ax, ay, TileKind::Empty);
+        self.level.axe_tile = None;
+        self.boss_flames.clear();
+        self.player.vel = Vec2f::default();
+        self.phase = GamePhase::BridgeCollapse;
+        self.phase_timer = 0.0;
+        self.bridge_collapse_timer = 0.0;
+        self.sound_events.push(SoundEvent::BridgeCollapse);
+    }
+
+    fn step_bridge_collapse(&mut self, dt: f32) {
+        self.level.update_effects(dt);
+        self.bridge_collapse_timer += dt;
+
+        if self.bridge_collapse_timer >= BRIDGE_TILE_STEP_TIME {
+            self.bridge_collapse_timer = 0.0;
+            if let Some((bx, by)) = self.level.bridge_tiles.pop() {
+                self.level.set_tile(bx, by, TileKind::Empty);
+                self.sound_events.push(SoundEvent::Bump);
+            } else {
+                if let Some(boss) = &mut self.boss
+                    && !boss.defeated
+                {
+                    boss.defeat();
+                    self.score += 5000;
+                    self.level.add_floating_score(
+                        Vec2f::new(boss.rect.x, boss.rect.y - 8.0),
+                        "5000",
+                    );
+                }
+                self.phase = GamePhase::WalkingToRescue;
+                self.phase_timer = 0.0;
+                self.sound_events.push(SoundEvent::StageClear);
+            }
+        }
+
+        if let Some(boss) = &mut self.boss
+            && boss.defeated
+        {
+            boss.update(&self.level, dt);
+        }
+    }
+
+    fn step_walking_to_rescue(&mut self, dt: f32) {
+        self.level.update_effects(dt);
+        if let Some(boss) = &mut self.boss {
+            boss.update(&self.level, dt);
+        }
+
+        self.player.vel.x = 58.0;
+        self.player.vel.y = (self.player.vel.y + GRAVITY_FALL * dt).min(MAX_FALL_SPEED);
+        let moved = move_and_collide(
+            &mut self.player.rect,
+            &mut self.player.vel,
+            &self.level,
+            dt,
+            self.camera_x,
+        );
+        self.player.on_ground = moved.on_ground;
+        self.player.facing = Direction::Right;
+        self.player.anim_timer += dt * 9.0;
+        self.update_camera();
+
+        let target_x = self
+            .level
+            .rescue_pos
+            .map_or(self.level.pixel_width() - 48.0, |p| p.x - 18.0);
+        if self.player.rect.right() >= target_x {
+            let time_bonus = self.time_remaining.ceil() as u32 * 50;
+            self.score += time_bonus;
+            self.time_remaining = 0.0;
+            self.player.vel = Vec2f::default();
+            self.phase = GamePhase::WorldClear;
+            self.phase_timer = 0.0;
         }
     }
 
@@ -425,7 +752,11 @@ impl GameState {
                     continue;
                 }
                 if shell_rect.intersects(&self.enemies[j].rect) {
-                    to_flip.push((j, shell_dir, Vec2f::new(self.enemies[j].rect.x, self.enemies[j].rect.y)));
+                    to_flip.push((
+                        j,
+                        shell_dir,
+                        Vec2f::new(self.enemies[j].rect.x, self.enemies[j].rect.y),
+                    ));
                 }
             }
         }
@@ -530,8 +861,9 @@ impl GameState {
         if self.phase_timer >= DYING_DURATION {
             if self.lives > 1 {
                 self.lives -= 1;
-                self.reset_stage();
-                self.phase = GamePhase::Playing;
+                self.load_stage(self.stage_id, PlayerSize::Small);
+                self.phase = GamePhase::StageIntro;
+                self.phase_timer = 0.0;
             } else {
                 self.lives = 0;
                 self.phase = GamePhase::GameOver;
@@ -571,7 +903,8 @@ impl GameState {
         let slide_speed = 95.0;
 
         if self.player.rect.bottom() < base_top {
-            self.player.rect.y = (self.player.rect.y + slide_speed * dt).min(base_top - self.player.rect.h);
+            self.player.rect.y =
+                (self.player.rect.y + slide_speed * dt).min(base_top - self.player.rect.h);
         }
         let flag_bottom = base_top - TILE_SIZE;
         if self.flag_y < flag_bottom {
