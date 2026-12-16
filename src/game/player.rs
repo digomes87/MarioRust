@@ -118,7 +118,10 @@ impl Player {
         }
     }
 
-    pub fn apply_input(&mut self, input: &InputState, dt: f32) -> bool {
+    pub fn apply_input(&mut self, input: &InputState, underwater: bool, dt: f32) -> bool {
+        if underwater {
+            return self.apply_underwater_input(input, dt);
+        }
         let move_dir = match (input.left, input.right) {
             (true, false) => -1.0,
             (false, true) => 1.0,
@@ -196,6 +199,50 @@ impl Player {
         }
 
         jumped
+    }
+
+    fn apply_underwater_input(&mut self, input: &InputState, dt: f32) -> bool {
+        let move_dir = match (input.left, input.right) {
+            (true, false) => -1.0,
+            (false, true) => 1.0,
+            _ => 0.0,
+        };
+
+        let max_swim_x = 74.0;
+        self.skidding = false;
+        if move_dir != 0.0 {
+            self.vel.x = (self.vel.x + move_dir * 210.0 * dt).clamp(-max_swim_x, max_swim_x);
+            self.facing = if move_dir > 0.0 {
+                Direction::Right
+            } else {
+                Direction::Left
+            };
+        } else {
+            let drag = 180.0 * dt;
+            if self.vel.x.abs() <= drag {
+                self.vel.x = 0.0;
+            } else {
+                self.vel.x -= self.vel.x.signum() * drag;
+            }
+        }
+
+        let mut swam = false;
+        if input.jump_pressed {
+            self.vel.y = -115.0;
+            self.on_ground = false;
+            swam = true;
+        }
+
+        let water_gravity = 210.0;
+        self.vel.y = (self.vel.y + water_gravity * dt).min(95.0);
+
+        if self.vel.x.abs() > 4.0 || !self.on_ground {
+            self.anim_timer += dt * 7.0;
+        } else {
+            self.anim_timer = 0.0;
+        }
+
+        swam
     }
 
     pub fn current_anim(&self, is_dead: bool, is_flag_slide: bool) -> PlayerAnim {

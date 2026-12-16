@@ -45,6 +45,8 @@ async fn main() {
             state.step(&frame_input, FIXED_DT);
             frame_input.left_pressed = false;
             frame_input.right_pressed = false;
+            frame_input.up_pressed = false;
+            frame_input.down_pressed = false;
             frame_input.jump_pressed = false;
             frame_input.fire_pressed = false;
             frame_input.confirm_pressed = false;
@@ -76,6 +78,8 @@ fn read_input() -> InputState {
         right: is_key_down(KeyCode::Right) || is_key_down(KeyCode::D),
         left_pressed: is_key_pressed(KeyCode::Left) || is_key_pressed(KeyCode::A),
         right_pressed: is_key_pressed(KeyCode::Right) || is_key_pressed(KeyCode::D),
+        up_pressed: is_key_pressed(KeyCode::Up) || is_key_pressed(KeyCode::W),
+        down_pressed: is_key_pressed(KeyCode::Down) || is_key_pressed(KeyCode::S),
         run: is_key_down(KeyCode::LeftShift)
             || is_key_down(KeyCode::RightShift)
             || is_key_down(KeyCode::X),

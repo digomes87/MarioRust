@@ -35,6 +35,8 @@ pub struct TextCatalog {
     pub stage_clear_subtitle: String,
     pub stage_clear_score: String,
     pub stage_clear_prompt: String,
+    pub castle_clear_heading: String,
+    pub castle_clear_subtitle: String,
     pub world_clear_heading: String,
     pub world_clear_subtitle: String,
     pub world_clear_prompt: String,

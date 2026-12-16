@@ -6,7 +6,7 @@ const GROUND_ROW: usize = 13;
 
 pub fn build_world_1_2() -> Level {
     let mut level = Level::new(
-        StageId::World1_2,
+        StageId::WORLD_1_2,
         StageTheme::Underground,
         WORLD_1_2_WIDTH,
         LEVEL_HEIGHT_TILES,
