@@ -1,3 +1,78 @@
-fn main() {
-    println!("PlayMario bootstrap");
+use macroquad::prelude::*;
+
+use play_mario::audio::SoundBank;
+use play_mario::game::state::GameState;
+use play_mario::game::types::{FIXED_DT, InputState};
+use play_mario::i18n::{Locale, TextCatalog};
+use play_mario::render::hud::draw_hud_and_overlays;
+use play_mario::render::renderer::draw_world;
+use play_mario::render::sprites::SpriteAtlas;
+
+fn window_conf() -> Conf {
+    let catalog = TextCatalog::load(Locale::PtBr);
+    Conf {
+        window_title: catalog.window_title,
+        window_width: 960,
+        window_height: 720,
+        window_resizable: true,
+        ..Default::default()
+    }
+}
+
+#[macroquad::main(window_conf)]
+async fn main() {
+    let atlas = SpriteAtlas::build();
+    let sound_bank = SoundBank::load().await;
+    let mut locale = Locale::PtBr;
+    let mut catalog = TextCatalog::load(locale);
+    let mut state = GameState::new();
+    let mut accumulator = 0.0_f32;
+
+    loop {
+        if is_key_pressed(KeyCode::L) {
+            locale = locale.toggle();
+            catalog = TextCatalog::load(locale);
+        }
+
+        let mut frame_input = read_input();
+        let frame_dt = get_frame_time().min(0.05);
+        accumulator += frame_dt;
+
+        while accumulator >= FIXED_DT {
+            state.step(&frame_input, FIXED_DT);
+            frame_input.jump_pressed = false;
+            frame_input.confirm_pressed = false;
+            frame_input.restart_pressed = false;
+            accumulator -= FIXED_DT;
+        }
+
+        for event in state.drain_sounds() {
+            sound_bank.play(event);
+        }
+
+        draw_world(&state, &atlas);
+        draw_hud_and_overlays(&state, &catalog);
+
+        next_frame().await;
+    }
+}
+
+fn read_input() -> InputState {
+    InputState {
+        left: is_key_down(KeyCode::Left) || is_key_down(KeyCode::A),
+        right: is_key_down(KeyCode::Right) || is_key_down(KeyCode::D),
+        run: is_key_down(KeyCode::LeftShift)
+            || is_key_down(KeyCode::RightShift)
+            || is_key_down(KeyCode::X),
+        jump_held: is_key_down(KeyCode::Space)
+            || is_key_down(KeyCode::Z)
+            || is_key_down(KeyCode::Up)
+            || is_key_down(KeyCode::W),
+        jump_pressed: is_key_pressed(KeyCode::Space)
+            || is_key_pressed(KeyCode::Z)
+            || is_key_pressed(KeyCode::Up)
+            || is_key_pressed(KeyCode::W),
+        confirm_pressed: is_key_pressed(KeyCode::Enter),
+        restart_pressed: is_key_pressed(KeyCode::R),
+    }
 }
