@@ -1,3 +1,4 @@
+use play_mario::audio::build_overworld_bgm_wav;
 use play_mario::game::enemy::{Enemy, EnemyKind, EnemyState};
 use play_mario::game::item::{Item, ItemKind};
 use play_mario::game::level::{BlockHitOutcome, EnemySpawn, EnemySpawnKind, TileKind};
@@ -235,4 +236,13 @@ fn fire_mario_shoots_fireball_that_defeats_enemy() {
     step_frames(&mut state, InputState::default(), 20);
     assert_eq!(state.enemies[0].state, EnemyState::Flipped);
     assert_eq!(state.score, 1200);
+}
+
+#[test]
+fn overworld_bgm_wav_has_valid_header_and_audio_data() {
+    let wav = build_overworld_bgm_wav();
+    assert!(wav.len() > 100_000);
+    assert_eq!(&wav[0..4], b"RIFF");
+    assert_eq!(&wav[8..12], b"WAVE");
+    assert_eq!(&wav[36..40], b"data");
 }
