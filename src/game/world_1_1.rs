@@ -1,11 +1,16 @@
 use crate::game::level::{EnemySpawn, EnemySpawnKind, Level, SceneryKind, SceneryProp, TileKind};
-use crate::game::types::{LEVEL_HEIGHT_TILES, TILE_SIZE, Vec2f};
+use crate::game::types::{LEVEL_HEIGHT_TILES, StageId, StageTheme, TILE_SIZE, Vec2f};
 
 const WORLD_1_1_WIDTH: usize = 212;
 const GROUND_TOP_ROW: usize = 13;
 
 pub fn build_world_1_1() -> Level {
-    let mut level = Level::new(WORLD_1_1_WIDTH, LEVEL_HEIGHT_TILES);
+    let mut level = Level::new(
+        StageId::World1_1,
+        StageTheme::Overworld,
+        WORLD_1_1_WIDTH,
+        LEVEL_HEIGHT_TILES,
+    );
     level.player_spawn = Vec2f::new(2.5 * TILE_SIZE, 12.0 * TILE_SIZE);
 
     fill_ground(&mut level, 0..69);

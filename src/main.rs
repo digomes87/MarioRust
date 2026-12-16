@@ -43,6 +43,8 @@ async fn main() {
 
         while accumulator >= FIXED_DT {
             state.step(&frame_input, FIXED_DT);
+            frame_input.left_pressed = false;
+            frame_input.right_pressed = false;
             frame_input.jump_pressed = false;
             frame_input.fire_pressed = false;
             frame_input.confirm_pressed = false;
@@ -50,7 +52,12 @@ async fn main() {
             accumulator -= FIXED_DT;
         }
 
-        sound_bank.sync_bgm(state.phase == GamePhase::Playing);
+        let desired_bgm = if state.phase == GamePhase::Playing {
+            Some(state.level.theme.bgm_track())
+        } else {
+            None
+        };
+        sound_bank.sync_bgm(desired_bgm);
 
         for event in state.drain_sounds() {
             sound_bank.play(event);
@@ -67,6 +74,8 @@ fn read_input() -> InputState {
     InputState {
         left: is_key_down(KeyCode::Left) || is_key_down(KeyCode::A),
         right: is_key_down(KeyCode::Right) || is_key_down(KeyCode::D),
+        left_pressed: is_key_pressed(KeyCode::Left) || is_key_pressed(KeyCode::A),
+        right_pressed: is_key_pressed(KeyCode::Right) || is_key_pressed(KeyCode::D),
         run: is_key_down(KeyCode::LeftShift)
             || is_key_down(KeyCode::RightShift)
             || is_key_down(KeyCode::X),

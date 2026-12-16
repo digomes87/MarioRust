@@ -23,6 +23,11 @@ pub struct SpriteAtlas {
     pub fire_flower_1: Texture2D,
     pub fire_flower_2: Texture2D,
     pub fireball: Texture2D,
+    pub bowser_1: Texture2D,
+    pub bowser_2: Texture2D,
+    pub bowser_flame: Texture2D,
+    pub axe: Texture2D,
+    pub princess: Texture2D,
     pub coin: Texture2D,
 }
 
@@ -51,6 +56,11 @@ impl SpriteAtlas {
             fire_flower_1: make_texture(FIRE_FLOWER_SPRITE, fire_flower_palette_a),
             fire_flower_2: make_texture(FIRE_FLOWER_SPRITE, fire_flower_palette_b),
             fireball: make_texture(FIREBALL_SPRITE, fireball_palette),
+            bowser_1: make_texture(BOWSER_SPRITE_1, bowser_palette),
+            bowser_2: make_texture(BOWSER_SPRITE_2, bowser_palette),
+            bowser_flame: make_texture(BOWSER_FLAME_SPRITE, fireball_palette),
+            axe: make_texture(AXE_SPRITE, axe_palette),
+            princess: make_texture(PRINCESS_SPRITE, princess_palette),
             coin: make_texture(COIN_SPRITE, coin_palette),
         }
     }
@@ -135,6 +145,39 @@ fn fireball_palette(ch: u8) -> Option<[u8; 4]> {
         b'R' => Some([232, 52, 20, 255]),
         b'O' => Some([252, 148, 28, 255]),
         b'Y' => Some([252, 236, 112, 255]),
+        _ => None,
+    }
+}
+
+fn bowser_palette(ch: u8) -> Option<[u8; 4]> {
+    match ch {
+        b'G' => Some([0, 148, 36, 255]),
+        b'L' => Some([96, 208, 72, 255]),
+        b'Y' => Some([248, 204, 84, 255]),
+        b'R' => Some([216, 44, 28, 255]),
+        b'W' => Some([252, 252, 252, 255]),
+        b'K' => Some([20, 20, 20, 255]),
+        _ => None,
+    }
+}
+
+fn axe_palette(ch: u8) -> Option<[u8; 4]> {
+    match ch {
+        b'Y' => Some([252, 212, 52, 255]),
+        b'O' => Some([208, 132, 20, 255]),
+        b'W' => Some([252, 252, 240, 255]),
+        b'H' => Some([148, 84, 36, 255]),
+        _ => None,
+    }
+}
+
+fn princess_palette(ch: u8) -> Option<[u8; 4]> {
+    match ch {
+        b'P' => Some([248, 128, 176, 255]),
+        b'W' => Some([252, 244, 248, 255]),
+        b'Y' => Some([252, 212, 56, 255]),
+        b'S' => Some([252, 204, 156, 255]),
+        b'K' => Some([24, 24, 24, 255]),
         _ => None,
     }
 }
@@ -583,4 +626,91 @@ const FIREBALL_SPRITE: &[&str] = &[
     "ROYYYYOR",
     ".ROOOOR.",
     "..RRRR..",
+];
+
+const BOWSER_SPRITE_1: &[&str] = &[
+    "......WW..RR....",
+    "....GGGGWRRR....",
+    "..GGWKKGGGGW....",
+    ".GGGWWKGGGGGG...",
+    "GGGGGGGGGGWWGG..",
+    "GYYYYGGGGGLLGGG.",
+    ".YYYYYYYYGLLGGGG",
+    "..YYYYYYGGLLGGWG",
+    "...YYYYGGGLLGGWG",
+    "...YYYYGGGLLGGG.",
+    "..GYYYYGGGLLGGG.",
+    ".GGYYYYGGGGGGGG.",
+    ".GGYYYYGGGGG....",
+    "..GYYYYGG.......",
+    "..GGG..GGG......",
+    ".WWKK..WWKK.....",
+];
+
+const BOWSER_SPRITE_2: &[&str] = &[
+    "......WW..RR....",
+    "....GGGGWRRR....",
+    "..GGWKKGGGGW....",
+    ".GGGWWKGGGGGG...",
+    "GGGGGGGGGGWWGG..",
+    "GYYYYGGGGGLLGGG.",
+    ".YYYYYYYYGLLGGGG",
+    "..YYYYYYGGLLGGWG",
+    "...YYYYGGGLLGGWG",
+    "...YYYYGGGLLGGG.",
+    "..GYYYYGGGLLGGG.",
+    ".GGYYYYGGGGGGGG.",
+    ".GGYYYYGGGGG....",
+    "...GYYYYGG......",
+    "...GGG.GGG......",
+    "..WWKK.WWKK.....",
+];
+
+const BOWSER_FLAME_SPRITE: &[&str] = &[
+    "....RRRRRRRR....",
+    "..RROOOOOOOORR..",
+    ".ROOYYYYYYYYOOR.",
+    "ROYYYYYYYYYYYYOR",
+    "ROYYYYYYYYYYYYOR",
+    ".ROOYYYYYYYYOOR.",
+    "..RROOOOOOOORR..",
+    "....RRRRRRRR....",
+];
+
+const AXE_SPRITE: &[&str] = &[
+    "......OOOO......",
+    "....OOYYYYOO....",
+    "...OYYWWWWYYO...",
+    "..OYYWYYYYWYYO..",
+    "..OYYYYYYYYYYO..",
+    "...OOYYYYYYOO...",
+    ".....OOHHOO.....",
+    ".......HH.......",
+    ".......HH.......",
+    ".......HH.......",
+    ".......HH.......",
+    ".......HH.......",
+    "......HHHH......",
+    "................",
+    "................",
+    "................",
+];
+
+const PRINCESS_SPRITE: &[&str] = &[
+    "......YYYY......",
+    ".....YWWWWY.....",
+    ".....YYYYYY.....",
+    "....YYYYYYYY....",
+    "....YSSKSSSY....",
+    "....YSSSSSSY....",
+    ".....SSSSSS.....",
+    "....PPPPPPPP....",
+    "...PPPWWWWPPP...",
+    "...PPPPPPPPPP...",
+    "..PPPPPPPPPPPP..",
+    "..PPPPWWWWPPPP..",
+    "..PPPPPPPPPPPP..",
+    ".PPPPPPPPPPPPPP.",
+    ".WWWWWWWWWWWWWW.",
+    "....KK....KK....",
 ];

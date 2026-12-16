@@ -1,18 +1,20 @@
 {
-  "window_title": "PlayMario - Mundo 1-1",
+  "window_title": "PlayMario - Mundo 1",
   "hud_mario": "MARIO",
   "hud_world": "MUNDO",
-  "hud_world_value": "1-1",
   "hud_time": "TEMPO",
   "hud_lives": "VIDAS",
   "title_heading": "SUPER MARIO BROS",
-  "title_subtitle": "MUNDO 1-1",
+  "title_stage_select": "SELECIONAR FASE",
   "title_prompt": "PRESSIONE ENTER OU ESPACO PARA COMECAR",
   "controls_hint": "SETAS/WASD: MOVER  SHIFT/X/F: CORRER/FOGO  ESPACO/Z: PULAR  M: MUDO  L: IDIOMA",
   "game_over_heading": "FIM DE JOGO",
   "game_over_prompt": "PRESSIONE ENTER OU ESPACO PARA TENTAR DE NOVO",
   "stage_clear_heading": "FASE CONCLUIDA!",
-  "stage_clear_subtitle": "OBRIGADO MARIO!",
-  "stage_clear_score": "PONTUACAO FINAL",
-  "stage_clear_prompt": "PRESSIONE ENTER OU ESPACO PARA JOGAR DE NOVO"
+  "stage_clear_subtitle": "PREPARE-SE PARA A PROXIMA FASE!",
+  "stage_clear_score": "PONTUACAO",
+  "stage_clear_prompt": "PRESSIONE ENTER OU ESPACO PARA CONTINUAR",
+  "world_clear_heading": "MUNDO 1 COMPLETO!",
+  "world_clear_subtitle": "OBRIGADO MARIO! A PRINCESA FOI SALVA!",
+  "world_clear_prompt": "PRESSIONE ENTER OU ESPACO PARA JOGAR DE NOVO"
 }

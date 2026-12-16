@@ -2,22 +2,21 @@ use std::collections::HashMap;
 
 use macroquad::audio::{PlaySoundParams, Sound, load_sound_from_bytes, play_sound, stop_sound};
 
-use crate::game::types::SoundEvent;
+use crate::game::types::{BgmTrack, SoundEvent};
 
 const SAMPLE_RATE: u32 = 22_050;
-const STEP_SECONDS: f32 = 0.145;
 
 pub struct SoundBank {
     sounds: HashMap<SoundEvent, Sound>,
-    bgm: Option<Sound>,
-    bgm_playing: bool,
+    bgms: HashMap<BgmTrack, Sound>,
+    active_bgm: Option<BgmTrack>,
     bgm_muted: bool,
 }
 
 impl SoundBank {
     pub async fn load() -> Self {
         let mut sounds = HashMap::new();
-        let definitions: [(SoundEvent, Vec<u8>); 13] = [
+        let definitions: [(SoundEvent, Vec<u8>); 15] = [
             (
                 SoundEvent::Jump,
                 build_sweep_wav(260.0, 620.0, 0.14, 0.22),
@@ -59,6 +58,14 @@ impl SoundBank {
             (
                 SoundEvent::Fireball,
                 build_sweep_wav(880.0, 260.0, 0.08, 0.22),
+            ),
+            (
+                SoundEvent::BowserFire,
+                build_noise_wav(0.24, 0.24),
+            ),
+            (
+                SoundEvent::BridgeCollapse,
+                build_sweep_wav(220.0, 70.0, 0.32, 0.26),
             ),
             (
                 SoundEvent::Stomp,
@@ -111,13 +118,22 @@ impl SoundBank {
             }
         }
 
-        let bgm_bytes = build_overworld_bgm_wav();
-        let bgm = load_sound_from_bytes(&bgm_bytes).await.ok();
+        let mut bgms = HashMap::new();
+        let tracks = [
+            (BgmTrack::Overworld, build_overworld_bgm_wav()),
+            (BgmTrack::Underground, build_underground_bgm_wav()),
+            (BgmTrack::Castle, build_castle_bgm_wav()),
+        ];
+        for (track, bytes) in tracks {
+            if let Ok(sound) = load_sound_from_bytes(&bytes).await {
+                bgms.insert(track, sound);
+            }
+        }
 
         Self {
             sounds,
-            bgm,
-            bgm_playing: false,
+            bgms,
+            active_bgm: None,
             bgm_muted: false,
         }
     }
@@ -136,35 +152,36 @@ impl SoundBank {
 
     pub fn toggle_mute(&mut self) {
         self.bgm_muted = !self.bgm_muted;
-        if self.bgm_muted && self.bgm_playing {
-            if let Some(bgm) = &self.bgm {
-                stop_sound(bgm);
-            }
-            self.bgm_playing = false;
+        if self.bgm_muted {
+            self.stop_active_bgm();
         }
     }
 
-    pub fn sync_bgm(&mut self, should_play: bool) {
-        let want_play = should_play && !self.bgm_muted;
-        let Some(bgm) = &self.bgm else {
+    pub fn sync_bgm(&mut self, target: Option<BgmTrack>) {
+        let desired = if self.bgm_muted { None } else { target };
+        if desired == self.active_bgm {
             return;
-        };
-
-        if want_play && !self.bgm_playing {
+        }
+        self.stop_active_bgm();
+        if let Some(track) = desired
+            && let Some(sound) = self.bgms.get(&track)
+        {
             play_sound(
-                bgm,
+                sound,
                 PlaySoundParams {
                     looped: true,
                     volume: 0.24,
                 },
             );
-            self.bgm_playing = true;
-            return;
+            self.active_bgm = Some(track);
         }
+    }
 
-        if !want_play && self.bgm_playing {
-            stop_sound(bgm);
-            self.bgm_playing = false;
+    fn stop_active_bgm(&mut self) {
+        if let Some(track) = self.active_bgm.take()
+            && let Some(sound) = self.bgms.get(&track)
+        {
+            stop_sound(sound);
         }
     }
 }
@@ -181,10 +198,7 @@ fn midi_to_hz(midi: u8) -> f32 {
 }
 
 pub fn build_overworld_bgm_wav() -> Vec<u8> {
-    // Classic overworld theme arranged for 3 NES-style channels (lead, harmony, triangle bass).
-    // MIDI note numbers: 0 = rest.
-    // C4=60, D4=62, E4=64, F4=65, G4=67, G#4=68, A4=69, Bb4=70, B4=71
-    // C5=72, D5=74, Eb5=75, E5=76, F5=77, Gb5=78, G5=79, A5=81, C6=84
+    const STEP_SECONDS: f32 = 0.145;
     const INTRO_LEAD: &[u8] = &[76, 76, 0, 76, 0, 72, 76, 0, 79, 0, 0, 0, 67, 0, 0, 0];
     const INTRO_HARM: &[u8] = &[64, 64, 0, 64, 0, 60, 64, 0, 67, 0, 0, 0, 55, 0, 0, 0];
     const INTRO_BASS: &[u8] = &[50, 50, 0, 50, 0, 50, 50, 0, 55, 0, 0, 0, 43, 0, 0, 0];
@@ -244,13 +258,73 @@ pub fn build_overworld_bgm_wav() -> Vec<u8> {
         bass.extend_from_slice(b);
     }
 
-    let step_samples = (SAMPLE_RATE as f32 * STEP_SECONDS) as usize;
-    let total_steps = lead.len();
-    let mut mix = vec![0.0_f32; total_steps * step_samples];
+    synthesize_three_channel(&lead, &harm, &bass, STEP_SECONDS)
+}
 
-    render_channel(&mut mix, &lead, step_samples, WaveShape::Pulse25, 0.24, 0.78);
-    render_channel(&mut mix, &harm, step_samples, WaveShape::Pulse50, 0.11, 0.72);
-    render_channel(&mut mix, &bass, step_samples, WaveShape::Triangle, 0.22, 0.88);
+pub fn build_underground_bgm_wav() -> Vec<u8> {
+    const STEP_SECONDS: f32 = 0.145;
+    // Classic underground bass riff in C minor / F minor.
+    const RIFF_C: &[u8] = &[48, 60, 45, 57, 46, 58, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const RIFF_F: &[u8] = &[53, 65, 50, 62, 51, 63, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const TURNAROUND: &[u8] = &[
+        51, 50, 49, 48, 0, 51, 0, 50, 0, 44, 0, 43, 0, 49, 0, 0,
+        48, 54, 53, 52, 58, 57, 56, 51, 47, 46, 45, 44, 0, 0, 0, 0,
+    ];
+
+    let mut lead = Vec::new();
+    let mut bass = Vec::new();
+    for phrase in [RIFF_C, RIFF_C, RIFF_F, RIFF_F, TURNAROUND] {
+        lead.extend(phrase.iter().map(|&n| if n == 0 { 0 } else { n + 12 }));
+        bass.extend_from_slice(phrase);
+    }
+    let harm = vec![0; lead.len()];
+    synthesize_three_channel(&lead, &harm, &bass, STEP_SECONDS)
+}
+
+pub fn build_castle_bgm_wav() -> Vec<u8> {
+    const STEP_SECONDS: f32 = 0.115;
+    // Classic tense castle arpeggio loop.
+    const PATTERN_A: &[u8] = &[
+        62, 61, 62, 57, 62, 61, 62, 57,
+        62, 61, 62, 58, 62, 61, 62, 58,
+    ];
+    const PATTERN_B: &[u8] = &[
+        64, 63, 64, 59, 64, 63, 64, 59,
+        65, 64, 65, 60, 65, 64, 65, 60,
+    ];
+    const BASS_A: &[u8] = &[
+        45, 0, 45, 0, 45, 0, 45, 0,
+        46, 0, 46, 0, 46, 0, 46, 0,
+    ];
+    const BASS_B: &[u8] = &[
+        47, 0, 47, 0, 47, 0, 47, 0,
+        48, 0, 48, 0, 48, 0, 48, 0,
+    ];
+
+    let mut lead = Vec::new();
+    let mut harm = Vec::new();
+    let mut bass = Vec::new();
+    for &(l, b) in &[(PATTERN_A, BASS_A), (PATTERN_A, BASS_A), (PATTERN_B, BASS_B)] {
+        lead.extend_from_slice(l);
+        harm.extend(l.iter().map(|&n| if n == 0 { 0 } else { n - 5 }));
+        bass.extend_from_slice(b);
+    }
+
+    synthesize_three_channel(&lead, &harm, &bass, STEP_SECONDS)
+}
+
+fn synthesize_three_channel(
+    lead: &[u8],
+    harm: &[u8],
+    bass: &[u8],
+    step_seconds: f32,
+) -> Vec<u8> {
+    let step_samples = (SAMPLE_RATE as f32 * step_seconds) as usize;
+    let mut mix = vec![0.0_f32; lead.len() * step_samples];
+
+    render_channel(&mut mix, lead, step_samples, WaveShape::Pulse25, 0.24, 0.78);
+    render_channel(&mut mix, harm, step_samples, WaveShape::Pulse50, 0.11, 0.72);
+    render_channel(&mut mix, bass, step_samples, WaveShape::Triangle, 0.22, 0.88);
 
     let samples: Vec<i16> = mix
         .into_iter()

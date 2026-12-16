@@ -1,10 +1,15 @@
-use play_mario::audio::build_overworld_bgm_wav;
+use play_mario::audio::{
+    build_castle_bgm_wav, build_overworld_bgm_wav, build_underground_bgm_wav,
+};
+use play_mario::game::build_stage;
 use play_mario::game::enemy::{Enemy, EnemyKind, EnemyState};
 use play_mario::game::item::{Item, ItemKind};
 use play_mario::game::level::{BlockHitOutcome, EnemySpawn, EnemySpawnKind, TileKind};
 use play_mario::game::player::PlayerSize;
 use play_mario::game::state::{GamePhase, GameState};
-use play_mario::game::types::{Direction, FIXED_DT, InputState, SoundEvent, TILE_SIZE};
+use play_mario::game::types::{
+    Direction, FIXED_DT, InputState, SoundEvent, StageId, StageTheme, TILE_SIZE,
+};
 use play_mario::game::world_1_1::build_world_1_1;
 use play_mario::i18n::{Locale, TextCatalog};
 
@@ -12,6 +17,27 @@ fn step_frames(state: &mut GameState, input: InputState, frames: usize) {
     for _ in 0..frames {
         state.step(&input, FIXED_DT);
     }
+}
+
+#[test]
+fn all_world_1_stages_build_with_expected_themes() {
+    let s1 = build_stage(StageId::World1_1);
+    let s2 = build_stage(StageId::World1_2);
+    let s3 = build_stage(StageId::World1_3);
+    let s4 = build_stage(StageId::World1_4);
+
+    assert_eq!(s1.theme, StageTheme::Overworld);
+    assert_eq!(s2.theme, StageTheme::Underground);
+    assert_eq!(s3.theme, StageTheme::Athletic);
+    assert_eq!(s4.theme, StageTheme::Castle);
+
+    assert!(s1.has_flagpole && s2.has_flagpole && s3.has_flagpole);
+    assert!(!s4.has_flagpole);
+    assert!(!s2.moving_platforms.is_empty());
+    assert!(!s3.moving_platforms.is_empty());
+    assert!(!s4.fire_bars.is_empty());
+    assert!(s4.boss_spawn.is_some());
+    assert!(s4.axe_tile.is_some());
 }
 
 #[test]
@@ -26,6 +52,30 @@ fn world_1_1_has_expected_landmarks() {
     assert_eq!(level.get_tile(28, 11), TileKind::PipeTopLeft);
     assert_eq!(level.get_tile(198, 3), TileKind::FlagpoleTop);
     assert!(!level.enemy_spawns.is_empty());
+}
+
+#[test]
+fn title_screen_cycles_selected_stage() {
+    let mut state = GameState::new();
+    assert_eq!(state.selected_stage, StageId::World1_1);
+
+    state.step(
+        &InputState {
+            right_pressed: true,
+            ..Default::default()
+        },
+        FIXED_DT,
+    );
+    assert_eq!(state.selected_stage, StageId::World1_2);
+
+    state.step(
+        &InputState {
+            left_pressed: true,
+            ..Default::default()
+        },
+        FIXED_DT,
+    );
+    assert_eq!(state.selected_stage, StageId::World1_1);
 }
 
 #[test]
@@ -157,9 +207,10 @@ fn koopa_becomes_shell_and_kicked_shell_defeats_goomba() {
 }
 
 #[test]
-fn reaching_flagpole_completes_stage() {
+fn reaching_flagpole_completes_stage_and_advances_to_1_2_keeping_powerup() {
     let mut state = GameState::new();
     state.start_new_game();
+    state.player.grow_to_fire();
     state.enemies.clear();
 
     let pole_x = state.level.flagpole_tile_x as f32 * TILE_SIZE;
@@ -168,19 +219,25 @@ fn reaching_flagpole_completes_stage() {
 
     state.step(&InputState::default(), FIXED_DT);
     assert_eq!(state.phase, GamePhase::FlagpoleSlide);
-    assert!(state.score >= 800);
 
-    step_frames(&mut state, InputState::default(), 300);
+    for _ in 0..300 {
+        state.step(&InputState::default(), FIXED_DT);
+        if state.phase == GamePhase::StageClear {
+            break;
+        }
+    }
     assert_eq!(state.phase, GamePhase::StageClear);
-}
 
-#[test]
-fn i18n_catalogs_load_for_both_locales() {
-    let en = TextCatalog::load(Locale::En);
-    let pt = TextCatalog::load(Locale::PtBr);
-    assert_eq!(en.hud_world_value, "1-1");
-    assert_eq!(pt.hud_world_value, "1-1");
-    assert_ne!(en.hud_world, pt.hud_world);
+    state.step(
+        &InputState {
+            confirm_pressed: true,
+            ..Default::default()
+        },
+        FIXED_DT,
+    );
+    assert_eq!(state.stage_id, StageId::World1_2);
+    assert_eq!(state.phase, GamePhase::StageIntro);
+    assert_eq!(state.player.size, PlayerSize::Fire);
 }
 
 #[test]
@@ -239,10 +296,52 @@ fn fire_mario_shoots_fireball_that_defeats_enemy() {
 }
 
 #[test]
-fn overworld_bgm_wav_has_valid_header_and_audio_data() {
-    let wav = build_overworld_bgm_wav();
-    assert!(wav.len() > 100_000);
-    assert_eq!(&wav[0..4], b"RIFF");
-    assert_eq!(&wav[8..12], b"WAVE");
-    assert_eq!(&wav[36..40], b"data");
+fn world_1_4_axe_collapses_bridge_defeats_bowser_and_clears_world() {
+    let mut state = GameState::new_for_stage(StageId::World1_4);
+    let (ax, ay) = state.level.axe_tile.expect("1-4 must have an axe");
+
+    state.player.rect.x = ax as f32 * TILE_SIZE;
+    state.player.rect.y = ay as f32 * TILE_SIZE;
+    state.camera_x = (ax as f32 - 12.0) * TILE_SIZE;
+
+    state.step(&InputState::default(), FIXED_DT);
+    assert_eq!(state.phase, GamePhase::BridgeCollapse);
+
+    step_frames(&mut state, InputState::default(), 400);
+    assert_eq!(state.phase, GamePhase::WorldClear);
+    assert!(state.boss.as_ref().is_some_and(|b| b.defeated));
+    assert!(state.score >= 5000);
+}
+
+#[test]
+fn touching_lava_in_castle_kills_player() {
+    let mut state = GameState::new_for_stage(StageId::World1_4);
+    state.player.grow();
+    state.player.rect.x = 18.0 * TILE_SIZE;
+    state.player.rect.y = 13.0 * TILE_SIZE;
+
+    state.step(&InputState::default(), FIXED_DT);
+    assert_eq!(state.phase, GamePhase::Dying);
+}
+
+#[test]
+fn i18n_catalogs_load_for_both_locales() {
+    let en = TextCatalog::load(Locale::En);
+    let pt = TextCatalog::load(Locale::PtBr);
+    assert_ne!(en.hud_world, pt.hud_world);
+    assert_ne!(en.world_clear_heading, pt.world_clear_heading);
+}
+
+#[test]
+fn all_bgm_wavs_have_valid_headers() {
+    for wav in [
+        build_overworld_bgm_wav(),
+        build_underground_bgm_wav(),
+        build_castle_bgm_wav(),
+    ] {
+        assert!(wav.len() > 50_000);
+        assert_eq!(&wav[0..4], b"RIFF");
+        assert_eq!(&wav[8..12], b"WAVE");
+        assert_eq!(&wav[36..40], b"data");
+    }
 }

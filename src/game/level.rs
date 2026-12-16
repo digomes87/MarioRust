@@ -1,4 +1,4 @@
-use crate::game::types::{TILE_SIZE, Vec2f};
+use crate::game::types::{RectF, StageId, StageTheme, TILE_SIZE, Vec2f};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TileKind {
@@ -16,13 +16,27 @@ pub enum TileKind {
     PipeBodyRight,
     FlagpoleTop,
     FlagpoleShaft,
+    Coin,
+    TreetopLeft,
+    TreetopMid,
+    TreetopRight,
+    TreeTrunk,
+    Lava,
+    Bridge,
+    Axe,
 }
 
 impl TileKind {
     pub fn is_solid(self) -> bool {
         !matches!(
             self,
-            TileKind::Empty | TileKind::FlagpoleTop | TileKind::FlagpoleShaft
+            TileKind::Empty
+                | TileKind::FlagpoleTop
+                | TileKind::FlagpoleShaft
+                | TileKind::Coin
+                | TileKind::TreeTrunk
+                | TileKind::Lava
+                | TileKind::Axe
         )
     }
 }
@@ -57,6 +71,87 @@ pub struct SceneryProp {
     pub kind: SceneryKind,
     pub tile_x: f32,
     pub tile_y: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MovingPlatform {
+    pub rect: RectF,
+    pub start: Vec2f,
+    pub end: Vec2f,
+    pub speed: f32,
+    pub phase: f32,
+    pub delta: Vec2f,
+}
+
+impl MovingPlatform {
+    pub fn new(start: Vec2f, end: Vec2f, width: f32, speed: f32, initial_phase: f32) -> Self {
+        let mut platform = Self {
+            rect: RectF::new(start.x, start.y, width, 8.0),
+            start,
+            end,
+            speed,
+            phase: initial_phase,
+            delta: Vec2f::default(),
+        };
+        let pos = platform.sample_position();
+        platform.rect.x = pos.x;
+        platform.rect.y = pos.y;
+        platform
+    }
+
+    pub fn update(&mut self, dt: f32) {
+        let old_x = self.rect.x;
+        let old_y = self.rect.y;
+        self.phase += self.speed * dt;
+        let pos = self.sample_position();
+        self.rect.x = pos.x;
+        self.rect.y = pos.y;
+        self.delta = Vec2f::new(self.rect.x - old_x, self.rect.y - old_y);
+    }
+
+    fn sample_position(&self) -> Vec2f {
+        let t = 0.5 - 0.5 * self.phase.cos();
+        Vec2f::new(
+            self.start.x + (self.end.x - self.start.x) * t,
+            self.start.y + (self.end.y - self.start.y) * t,
+        )
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FireBar {
+    pub pivot: Vec2f,
+    pub segments: usize,
+    pub angle: f32,
+    pub angular_speed: f32,
+}
+
+impl FireBar {
+    pub fn new(tile_x: usize, tile_y: usize, segments: usize, angular_speed: f32) -> Self {
+        Self {
+            pivot: Vec2f::new((tile_x as f32 + 0.5) * TILE_SIZE, (tile_y as f32 + 0.5) * TILE_SIZE),
+            segments,
+            angle: 0.0,
+            angular_speed,
+        }
+    }
+
+    pub fn update(&mut self, dt: f32) {
+        self.angle += self.angular_speed * dt;
+    }
+
+    pub fn orb_rects(&self) -> Vec<RectF> {
+        let mut rects = Vec::with_capacity(self.segments);
+        let spacing = 8.0;
+        let size = 6.0;
+        for i in 1..=self.segments {
+            let dist = i as f32 * spacing;
+            let cx = self.pivot.x + self.angle.cos() * dist;
+            let cy = self.pivot.y + self.angle.sin() * dist;
+            rects.push(RectF::new(cx - size * 0.5, cy - size * 0.5, size, size));
+        }
+        rects
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -108,41 +203,61 @@ pub enum BlockHitOutcome {
 
 #[derive(Debug, Clone)]
 pub struct Level {
+    pub stage_id: StageId,
+    pub theme: StageTheme,
     pub width: usize,
     pub height: usize,
     pub tiles: Vec<TileKind>,
     pub enemy_spawns: Vec<EnemySpawn>,
     pub scenery: Vec<SceneryProp>,
+    pub moving_platforms: Vec<MovingPlatform>,
+    pub fire_bars: Vec<FireBar>,
     pub bumps: Vec<BumpAnim>,
     pub shards: Vec<BrickShard>,
     pub pop_coins: Vec<PopCoin>,
     pub floating_scores: Vec<FloatingScore>,
     pub player_spawn: Vec2f,
+    pub has_flagpole: bool,
     pub flagpole_tile_x: usize,
     pub flagpole_top_y: usize,
     pub flagpole_bottom_y: usize,
+    pub has_castle: bool,
     pub castle_tile_x: usize,
     pub castle_door_x: f32,
+    pub boss_spawn: Option<Vec2f>,
+    pub bridge_tiles: Vec<(usize, usize)>,
+    pub axe_tile: Option<(usize, usize)>,
+    pub rescue_pos: Option<Vec2f>,
 }
 
 impl Level {
-    pub fn new(width: usize, height: usize) -> Self {
+    pub fn new(stage_id: StageId, theme: StageTheme, width: usize, height: usize) -> Self {
         Self {
+            stage_id,
+            theme,
             width,
             height,
             tiles: vec![TileKind::Empty; width * height],
             enemy_spawns: Vec::new(),
             scenery: Vec::new(),
+            moving_platforms: Vec::new(),
+            fire_bars: Vec::new(),
             bumps: Vec::new(),
             shards: Vec::new(),
             pop_coins: Vec::new(),
             floating_scores: Vec::new(),
             player_spawn: Vec2f::new(2.5 * TILE_SIZE, 12.0 * TILE_SIZE),
+            has_flagpole: true,
             flagpole_tile_x: 198,
             flagpole_top_y: 3,
             flagpole_bottom_y: 12,
+            has_castle: true,
             castle_tile_x: 202,
             castle_door_x: 204.5 * TILE_SIZE,
+            boss_spawn: None,
+            bridge_tiles: Vec::new(),
+            axe_tile: None,
+            rescue_pos: None,
         }
     }
 
@@ -158,10 +273,7 @@ impl Level {
         if tx < 0 || tx >= self.width as i32 {
             return TileKind::HardBlock;
         }
-        if ty < 0 {
-            return TileKind::Empty;
-        }
-        if ty >= self.height as i32 {
+        if ty < 0 || ty >= self.height as i32 {
             return TileKind::Empty;
         }
         self.tiles[ty as usize * self.width + tx as usize]
@@ -234,6 +346,13 @@ impl Level {
     }
 
     pub fn update_effects(&mut self, dt: f32) {
+        for platform in &mut self.moving_platforms {
+            platform.update(dt);
+        }
+        for bar in &mut self.fire_bars {
+            bar.update(dt);
+        }
+
         for bump in &mut self.bumps {
             bump.timer += dt;
         }
