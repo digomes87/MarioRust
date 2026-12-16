@@ -1,6 +1,6 @@
 use crate::game::boss::{Bowser, BowserFlame};
 use crate::game::build_stage;
-use crate::game::enemy::{Enemy, EnemyState};
+use crate::game::enemy::{Enemy, EnemyProjectile, EnemyState};
 use crate::game::fireball::Fireball;
 use crate::game::item::{Item, ItemKind};
 use crate::game::level::{BlockHitOutcome, Level, TileKind};
@@ -27,6 +27,7 @@ pub enum GamePhase {
     BridgeCollapse,
     WalkingToRescue,
     StageClear,
+    CastleClear,
     WorldClear,
     Dying,
     GameOver,
@@ -41,6 +42,7 @@ pub struct GameState {
     pub level: Level,
     pub player: Player,
     pub enemies: Vec<Enemy>,
+    pub enemy_projectiles: Vec<EnemyProjectile>,
     pub items: Vec<Item>,
     pub fireballs: Vec<Fireball>,
     pub boss: Option<Bowser>,
@@ -64,7 +66,7 @@ impl Default for GameState {
 
 impl GameState {
     pub fn new() -> Self {
-        let mut state = Self::new_for_stage(StageId::World1_1);
+        let mut state = Self::new_for_stage(StageId::WORLD_1_1);
         state.phase = GamePhase::Title;
         state
     }
@@ -89,6 +91,7 @@ impl GameState {
             level,
             player,
             enemies,
+            enemy_projectiles: Vec::new(),
             items: Vec::new(),
             fireballs: Vec::new(),
             boss,
@@ -139,6 +142,7 @@ impl GameState {
             .copied()
             .map(Enemy::from_spawn)
             .collect();
+        self.enemy_projectiles.clear();
         self.items.clear();
         self.fireballs.clear();
         self.boss = self.level.boss_spawn.map(Bowser::new);
@@ -164,11 +168,21 @@ impl GameState {
 
         match self.phase {
             GamePhase::Title => {
+                let mut changed = false;
                 if input.left_pressed {
-                    self.selected_stage = self.selected_stage.cycle_prev();
-                    self.load_stage(self.selected_stage, PlayerSize::Small);
+                    self.selected_stage = self.selected_stage.cycle_stage_prev();
+                    changed = true;
                 } else if input.right_pressed {
-                    self.selected_stage = self.selected_stage.cycle_next();
+                    self.selected_stage = self.selected_stage.cycle_stage_next();
+                    changed = true;
+                } else if input.up_pressed {
+                    self.selected_stage = self.selected_stage.cycle_world_next();
+                    changed = true;
+                } else if input.down_pressed {
+                    self.selected_stage = self.selected_stage.cycle_world_prev();
+                    changed = true;
+                }
+                if changed {
                     self.load_stage(self.selected_stage, PlayerSize::Small);
                 }
                 if input.confirm_pressed || input.jump_pressed {
@@ -193,22 +207,20 @@ impl GameState {
             GamePhase::StageClear => {
                 self.phase_timer += dt;
                 if self.phase_timer >= 1.6 || input.confirm_pressed || input.jump_pressed {
-                    if let Some(next_stage) = self.stage_id.next() {
-                        let keep_size = self.player.size;
-                        self.load_stage(next_stage, keep_size);
-                        self.phase = GamePhase::StageIntro;
-                        self.phase_timer = 0.0;
-                    } else {
-                        self.phase = GamePhase::WorldClear;
-                        self.phase_timer = 0.0;
-                    }
+                    self.advance_to_next_stage();
+                }
+            }
+            GamePhase::CastleClear => {
+                self.phase_timer += dt;
+                if self.phase_timer >= 3.2 || input.confirm_pressed || input.jump_pressed {
+                    self.advance_to_next_stage();
                 }
             }
             GamePhase::WorldClear => {
                 self.phase_timer += dt;
                 if input.confirm_pressed || input.jump_pressed {
-                    self.selected_stage = StageId::World1_1;
-                    self.start_stage_fresh(StageId::World1_1);
+                    self.selected_stage = StageId::WORLD_1_1;
+                    self.start_stage_fresh(StageId::WORLD_1_1);
                 }
             }
             GamePhase::Dying => self.step_dying(dt),
@@ -221,6 +233,18 @@ impl GameState {
         }
     }
 
+    fn advance_to_next_stage(&mut self) {
+        if let Some(next_stage) = self.stage_id.next() {
+            let keep_size = self.player.size;
+            self.load_stage(next_stage, keep_size);
+            self.phase = GamePhase::StageIntro;
+            self.phase_timer = 0.0;
+            return;
+        }
+        self.phase = GamePhase::WorldClear;
+        self.phase_timer = 0.0;
+    }
+
     fn step_playing(&mut self, input: &InputState, dt: f32) {
         self.time_remaining = (self.time_remaining - dt * 1.5).max(0.0);
         if self.time_remaining <= 0.0 {
@@ -230,9 +254,10 @@ impl GameState {
 
         self.level.update_effects(dt);
 
+        let underwater = self.level.theme.is_underwater();
         let prev_bottom = self.player.rect.bottom();
         self.player.update_timers(dt);
-        if self.player.apply_input(input, dt) {
+        if self.player.apply_input(input, underwater, dt) {
             self.sound_events.push(SoundEvent::Jump);
         }
 
@@ -258,6 +283,13 @@ impl GameState {
         );
         self.player.on_ground = moved.on_ground;
 
+        if underwater && self.player.rect.y < TILE_SIZE {
+            self.player.rect.y = TILE_SIZE;
+            if self.player.vel.y < 0.0 {
+                self.player.vel.y = 0.0;
+            }
+        }
+
         self.resolve_moving_platform_landing(prev_bottom);
 
         if let Some((tx, ty)) = moved.hit_ceiling_tile {
@@ -277,9 +309,11 @@ impl GameState {
 
         self.update_camera();
         self.activate_nearby_enemies();
+        self.update_cannons(dt);
         self.update_items(dt);
         self.update_fireballs(dt);
         self.update_enemies(dt);
+        self.update_enemy_projectiles(dt);
         self.update_boss(dt);
 
         self.resolve_player_item_collisions();
@@ -287,6 +321,7 @@ impl GameState {
         self.resolve_fireball_boss_collisions();
         self.resolve_enemy_shell_collisions();
         self.resolve_player_enemy_collisions();
+        self.resolve_enemy_projectile_collisions();
         self.resolve_fire_bar_collisions();
         self.resolve_player_boss_collisions();
 
@@ -295,6 +330,54 @@ impl GameState {
                 self.check_flagpole_reach();
             } else {
                 self.check_axe_reach();
+            }
+        }
+    }
+
+    fn update_cannons(&mut self, dt: f32) {
+        let player_cx = self.player.rect.center_x();
+        let cam_left = self.camera_x;
+        let cam_right = self.camera_x + VIEWPORT_WIDTH;
+
+        for cannon in &mut self.level.cannons {
+            let cx = cannon.tile_x as f32 * TILE_SIZE + 8.0;
+            if cx < cam_left - 16.0 || cx > cam_right + 16.0 {
+                continue;
+            }
+            cannon.cooldown -= dt;
+            if cannon.cooldown <= 0.0 {
+                cannon.cooldown = 2.8;
+                if (player_cx - cx).abs() > 28.0 {
+                    let dir = if player_cx < cx {
+                        Direction::Left
+                    } else {
+                        Direction::Right
+                    };
+                    self.enemies
+                        .push(Enemy::spawn_bullet_bill(cannon.tile_x, cannon.tile_y, dir));
+                    self.sound_events.push(SoundEvent::Bump);
+                }
+            }
+        }
+    }
+
+    fn update_enemy_projectiles(&mut self, dt: f32) {
+        let h = self.level.pixel_height();
+        for proj in &mut self.enemy_projectiles {
+            proj.update(h, dt);
+        }
+        self.enemy_projectiles.retain(|p| p.alive);
+    }
+
+    fn resolve_enemy_projectile_collisions(&mut self) {
+        if self.phase != GamePhase::Playing {
+            return;
+        }
+        for proj in &mut self.enemy_projectiles {
+            if proj.alive && self.player.rect.intersects(&proj.rect) {
+                proj.alive = false;
+                self.damage_player();
+                return;
             }
         }
     }
@@ -331,10 +414,7 @@ impl GameState {
 
         for ty in top..=bottom {
             for tx in left..=right {
-                if tx >= 0
-                    && ty >= 0
-                    && self.level.get_tile(tx, ty) == TileKind::Coin
-                {
+                if tx >= 0 && ty >= 0 && self.level.get_tile(tx, ty) == TileKind::Coin {
                     self.level.set_tile(tx as usize, ty as usize, TileKind::Empty);
                     self.add_coin();
                     self.score += 200;
@@ -454,6 +534,7 @@ impl GameState {
         self.level.set_tile(ax, ay, TileKind::Empty);
         self.level.axe_tile = None;
         self.boss_flames.clear();
+        self.enemy_projectiles.clear();
         self.player.vel = Vec2f::default();
         self.phase = GamePhase::BridgeCollapse;
         self.phase_timer = 0.0;
@@ -523,7 +604,11 @@ impl GameState {
             self.score += time_bonus;
             self.time_remaining = 0.0;
             self.player.vel = Vec2f::default();
-            self.phase = GamePhase::WorldClear;
+            self.phase = if self.stage_id.is_final_castle() {
+                GamePhase::WorldClear
+            } else {
+                GamePhase::CastleClear
+            };
             self.phase_timer = 0.0;
         }
     }
@@ -661,6 +746,10 @@ impl GameState {
                 }
                 if fireball.rect.intersects(&enemy.rect) {
                     fireball.alive = false;
+                    if enemy.is_fireball_immune() {
+                        self.sound_events.push(SoundEvent::Bump);
+                        break;
+                    }
                     enemy.flip_kill(fireball.facing);
                     self.score += 200;
                     self.level
@@ -674,8 +763,11 @@ impl GameState {
     }
 
     fn update_enemies(&mut self, dt: f32) {
+        let player_center = Vec2f::new(self.player.rect.center_x(), self.player.rect.center_y());
         for enemy in &mut self.enemies {
-            enemy.update(&self.level, dt);
+            if let Some(proj) = enemy.update(&self.level, player_center, dt) {
+                self.enemy_projectiles.push(proj);
+            }
         }
 
         let len = self.enemies.len();
@@ -774,6 +866,7 @@ impl GameState {
     fn resolve_player_enemy_collisions(&mut self) {
         let player_rect = self.player.rect;
         let player_falling = self.player.vel.y > 0.0;
+        let underwater = self.level.theme.is_underwater();
 
         for idx in 0..self.enemies.len() {
             if !self.enemies[idx].active {
@@ -808,7 +901,9 @@ impl GameState {
             }
 
             let stomp_cutoff = enemy_rect.top() + enemy_rect.h * 0.55;
-            let is_stomp = player_falling && player_rect.bottom() <= stomp_cutoff + 4.0;
+            let is_stomp = self.enemies[idx].can_be_stomped(underwater)
+                && player_falling
+                && player_rect.bottom() <= stomp_cutoff + 4.0;
             if is_stomp {
                 self.enemies[idx].stomp();
                 self.player.rect.y = enemy_rect.top() - self.player.rect.h;

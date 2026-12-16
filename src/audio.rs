@@ -122,6 +122,7 @@ impl SoundBank {
         let tracks = [
             (BgmTrack::Overworld, build_overworld_bgm_wav()),
             (BgmTrack::Underground, build_underground_bgm_wav()),
+            (BgmTrack::Underwater, build_underwater_bgm_wav()),
             (BgmTrack::Castle, build_castle_bgm_wav()),
         ];
         for (track, bytes) in tracks {
@@ -279,6 +280,43 @@ pub fn build_underground_bgm_wav() -> Vec<u8> {
     }
     let harm = vec![0; lead.len()];
     synthesize_three_channel(&lead, &harm, &bass, STEP_SECONDS)
+}
+
+pub fn build_underwater_bgm_wav() -> Vec<u8> {
+    const STEP_SECONDS: f32 = 0.21;
+    // Classic 3/4 waltz underwater melody.
+    const LEAD: &[u8] = &[
+        62, 64, 66, 67, 69, 70,
+        71, 71, 71, 71, 0, 67,
+        76, 0, 75, 76, 0, 72,
+        74, 0, 71, 72, 0, 0,
+        74, 0, 73, 74, 0, 71,
+        72, 0, 69, 71, 0, 67,
+        69, 71, 72, 74, 76, 74,
+        72, 0, 0, 0, 0, 0,
+    ];
+    const HARM: &[u8] = &[
+        55, 0, 59, 62, 0, 59,
+        67, 0, 62, 67, 0, 62,
+        67, 0, 64, 67, 0, 64,
+        65, 0, 62, 64, 0, 60,
+        65, 0, 62, 65, 0, 62,
+        64, 0, 60, 62, 0, 59,
+        60, 0, 64, 65, 0, 62,
+        64, 0, 60, 64, 0, 0,
+    ];
+    const BASS: &[u8] = &[
+        43, 0, 0, 50, 0, 0,
+        43, 0, 0, 50, 0, 0,
+        48, 0, 0, 55, 0, 0,
+        47, 0, 0, 48, 0, 0,
+        50, 0, 0, 43, 0, 0,
+        48, 0, 0, 43, 0, 0,
+        45, 0, 0, 47, 0, 0,
+        48, 0, 0, 48, 0, 0,
+    ];
+
+    synthesize_three_channel(LEAD, HARM, BASS, STEP_SECONDS)
 }
 
 pub fn build_castle_bgm_wav() -> Vec<u8> {

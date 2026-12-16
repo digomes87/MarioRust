@@ -24,6 +24,8 @@ pub enum TileKind {
     Lava,
     Bridge,
     Axe,
+    Cannon,
+    Coral,
 }
 
 impl TileKind {
@@ -45,6 +47,13 @@ impl TileKind {
 pub enum EnemySpawnKind {
     Goomba,
     Koopa,
+    Paratroopa,
+    BuzzyBeetle,
+    Spiny,
+    PiranhaPlant,
+    CheepCheep,
+    Blooper,
+    HammerBro,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -52,6 +61,23 @@ pub struct EnemySpawn {
     pub kind: EnemySpawnKind,
     pub tile_x: usize,
     pub tile_y: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CannonSpawner {
+    pub tile_x: usize,
+    pub tile_y: usize,
+    pub cooldown: f32,
+}
+
+impl CannonSpawner {
+    pub fn new(tile_x: usize, tile_y: usize) -> Self {
+        Self {
+            tile_x,
+            tile_y,
+            cooldown: 1.5,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -129,7 +155,10 @@ pub struct FireBar {
 impl FireBar {
     pub fn new(tile_x: usize, tile_y: usize, segments: usize, angular_speed: f32) -> Self {
         Self {
-            pivot: Vec2f::new((tile_x as f32 + 0.5) * TILE_SIZE, (tile_y as f32 + 0.5) * TILE_SIZE),
+            pivot: Vec2f::new(
+                (tile_x as f32 + 0.5) * TILE_SIZE,
+                (tile_y as f32 + 0.5) * TILE_SIZE,
+            ),
             segments,
             angle: 0.0,
             angular_speed,
@@ -209,6 +238,7 @@ pub struct Level {
     pub height: usize,
     pub tiles: Vec<TileKind>,
     pub enemy_spawns: Vec<EnemySpawn>,
+    pub cannons: Vec<CannonSpawner>,
     pub scenery: Vec<SceneryProp>,
     pub moving_platforms: Vec<MovingPlatform>,
     pub fire_bars: Vec<FireBar>,
@@ -239,6 +269,7 @@ impl Level {
             height,
             tiles: vec![TileKind::Empty; width * height],
             enemy_spawns: Vec::new(),
+            cannons: Vec::new(),
             scenery: Vec::new(),
             moving_platforms: Vec::new(),
             fire_bars: Vec::new(),
@@ -248,12 +279,12 @@ impl Level {
             floating_scores: Vec::new(),
             player_spawn: Vec2f::new(2.5 * TILE_SIZE, 12.0 * TILE_SIZE),
             has_flagpole: true,
-            flagpole_tile_x: 198,
+            flagpole_tile_x: width.saturating_sub(14),
             flagpole_top_y: 3,
             flagpole_bottom_y: 12,
             has_castle: true,
-            castle_tile_x: 202,
-            castle_door_x: 204.5 * TILE_SIZE,
+            castle_tile_x: width.saturating_sub(10),
+            castle_door_x: (width.saturating_sub(8) as f32 + 0.5) * TILE_SIZE,
             boss_spawn: None,
             bridge_tiles: Vec::new(),
             axe_tile: None,

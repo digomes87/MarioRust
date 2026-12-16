@@ -15,6 +15,7 @@ pub fn draw_hud_and_overlays(state: &GameState, text: &TextCatalog) {
         GamePhase::StageIntro => draw_stage_intro_overlay(state, text, sw, sh, font_size),
         GamePhase::GameOver => draw_game_over_overlay(text, sw, sh, font_size),
         GamePhase::StageClear => draw_stage_clear_overlay(state, text, sw, sh, font_size),
+        GamePhase::CastleClear => draw_castle_clear_overlay(state, text, sw, sh, font_size),
         GamePhase::WorldClear => draw_world_clear_overlay(state, text, sw, sh, font_size),
         _ => {}
     }
@@ -40,7 +41,7 @@ fn draw_hud_bar(state: &GameState, text: &TextCatalog, sw: f32, font_size: f32) 
     let world_x = sw * 0.50;
     draw_text_shadow(&text.hud_world, world_x, y1, font_size, WHITE);
     draw_text_shadow(
-        state.stage_id.code(),
+        &state.stage_id.code(),
         world_x + font_size * 0.6,
         y2,
         font_size,
@@ -108,15 +109,21 @@ fn draw_title_overlay(state: &GameState, text: &TextCatalog, sw: f32, sh: f32, f
     );
     draw_centered(
         &format!(
-            "{}: < {} {} >",
-            text.title_stage_select,
+            "< {} {} >",
             text.hud_world,
             state.selected_stage.code()
         ),
         sw * 0.5,
-        box_y + box_h * 0.82,
-        font_size * 1.05,
+        box_y + box_h * 0.78,
+        font_size * 1.15,
         Color::from_rgba(252, 216, 80, 255),
+    );
+    draw_centered(
+        &text.title_stage_select,
+        sw * 0.5,
+        sh * 0.53,
+        font_size * 0.70,
+        Color::from_rgba(252, 224, 160, 255),
     );
 
     draw_centered(&text.title_prompt, sw * 0.5, sh * 0.60, font_size * 1.05, WHITE);
@@ -199,6 +206,44 @@ fn draw_stage_clear_overlay(
         sw * 0.5,
         sh * 0.65,
         font_size * 0.95,
+        WHITE,
+    );
+}
+
+fn draw_castle_clear_overlay(
+    state: &GameState,
+    text: &TextCatalog,
+    sw: f32,
+    sh: f32,
+    font_size: f32,
+) {
+    draw_rectangle(0.0, 0.0, sw, sh, Color::from_rgba(0, 0, 0, 165));
+    draw_centered(
+        &text.castle_clear_heading,
+        sw * 0.5,
+        sh * 0.36,
+        font_size * 1.65,
+        Color::from_rgba(252, 216, 60, 255),
+    );
+    draw_centered(
+        &text.castle_clear_subtitle,
+        sw * 0.5,
+        sh * 0.46,
+        font_size * 0.95,
+        WHITE,
+    );
+    draw_centered(
+        &format!("{}: {:06}", text.stage_clear_score, state.score),
+        sw * 0.5,
+        sh * 0.56,
+        font_size * 1.1,
+        Color::from_rgba(140, 240, 140, 255),
+    );
+    draw_centered(
+        &text.stage_clear_prompt,
+        sw * 0.5,
+        sh * 0.67,
+        font_size * 0.9,
         WHITE,
     );
 }

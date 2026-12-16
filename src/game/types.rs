@@ -5,50 +5,68 @@ pub const VIEWPORT_HEIGHT: f32 = 240.0;
 pub const FIXED_DT: f32 = 1.0 / 60.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum StageId {
-    World1_1,
-    World1_2,
-    World1_3,
-    World1_4,
+pub struct StageId {
+    pub world: u8,
+    pub stage: u8,
 }
 
 impl StageId {
-    pub const ALL: [StageId; 4] = [
-        StageId::World1_1,
-        StageId::World1_2,
-        StageId::World1_3,
-        StageId::World1_4,
-    ];
+    pub const WORLD_1_1: Self = Self { world: 1, stage: 1 };
+    pub const WORLD_1_2: Self = Self { world: 1, stage: 2 };
+    pub const WORLD_1_3: Self = Self { world: 1, stage: 3 };
+    pub const WORLD_1_4: Self = Self { world: 1, stage: 4 };
+    pub const WORLD_8_4: Self = Self { world: 8, stage: 4 };
 
-    pub fn code(self) -> &'static str {
-        match self {
-            StageId::World1_1 => "1-1",
-            StageId::World1_2 => "1-2",
-            StageId::World1_3 => "1-3",
-            StageId::World1_4 => "1-4",
+    pub const fn new(world: u8, stage: u8) -> Self {
+        Self { world, stage }
+    }
+
+    pub fn all() -> Vec<Self> {
+        let mut stages = Vec::with_capacity(32);
+        for world in 1..=8 {
+            for stage in 1..=4 {
+                stages.push(Self::new(world, stage));
+            }
         }
+        stages
+    }
+
+    pub fn code(self) -> String {
+        format!("{}-{}", self.world, self.stage)
+    }
+
+    pub fn is_final_castle(self) -> bool {
+        self.world == 8 && self.stage == 4
     }
 
     pub fn next(self) -> Option<Self> {
-        match self {
-            StageId::World1_1 => Some(StageId::World1_2),
-            StageId::World1_2 => Some(StageId::World1_3),
-            StageId::World1_3 => Some(StageId::World1_4),
-            StageId::World1_4 => None,
+        if self.stage < 4 {
+            return Some(Self::new(self.world, self.stage + 1));
         }
+        if self.world < 8 {
+            return Some(Self::new(self.world + 1, 1));
+        }
+        None
     }
 
-    pub fn cycle_next(self) -> Self {
-        self.next().unwrap_or(StageId::World1_1)
+    pub fn cycle_stage_next(self) -> Self {
+        let next_stage = if self.stage >= 4 { 1 } else { self.stage + 1 };
+        Self::new(self.world, next_stage)
     }
 
-    pub fn cycle_prev(self) -> Self {
-        match self {
-            StageId::World1_1 => StageId::World1_4,
-            StageId::World1_2 => StageId::World1_1,
-            StageId::World1_3 => StageId::World1_2,
-            StageId::World1_4 => StageId::World1_3,
-        }
+    pub fn cycle_stage_prev(self) -> Self {
+        let prev_stage = if self.stage <= 1 { 4 } else { self.stage - 1 };
+        Self::new(self.world, prev_stage)
+    }
+
+    pub fn cycle_world_next(self) -> Self {
+        let next_world = if self.world >= 8 { 1 } else { self.world + 1 };
+        Self::new(next_world, self.stage)
+    }
+
+    pub fn cycle_world_prev(self) -> Self {
+        let prev_world = if self.world <= 1 { 8 } else { self.world - 1 };
+        Self::new(prev_world, self.stage)
     }
 }
 
@@ -58,20 +76,28 @@ pub enum StageTheme {
     Underground,
     Athletic,
     Castle,
+    Underwater,
+    Night,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BgmTrack {
     Overworld,
     Underground,
+    Underwater,
     Castle,
 }
 
 impl StageTheme {
+    pub fn is_underwater(self) -> bool {
+        self == StageTheme::Underwater
+    }
+
     pub fn bgm_track(self) -> BgmTrack {
         match self {
-            StageTheme::Overworld | StageTheme::Athletic => BgmTrack::Overworld,
+            StageTheme::Overworld | StageTheme::Athletic | StageTheme::Night => BgmTrack::Overworld,
             StageTheme::Underground => BgmTrack::Underground,
+            StageTheme::Underwater => BgmTrack::Underwater,
             StageTheme::Castle => BgmTrack::Castle,
         }
     }
@@ -162,6 +188,8 @@ pub struct InputState {
     pub right: bool,
     pub left_pressed: bool,
     pub right_pressed: bool,
+    pub up_pressed: bool,
+    pub down_pressed: bool,
     pub run: bool,
     pub fire_pressed: bool,
     pub jump_held: bool,

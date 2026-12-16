@@ -1,11 +1,11 @@
 {
-  "window_title": "PlayMario - World 1",
+  "window_title": "PlayMario - Worlds 1 to 8",
   "hud_mario": "MARIO",
   "hud_world": "WORLD",
   "hud_time": "TIME",
   "hud_lives": "LIVES",
   "title_heading": "SUPER MARIO BROS",
-  "title_stage_select": "SELECT STAGE",
+  "title_stage_select": "SELECT STAGE (UP/DOWN: WORLD  LEFT/RIGHT: STAGE)",
   "title_prompt": "PRESS ENTER OR SPACE TO START",
   "controls_hint": "ARROWS/WASD: MOVE  SHIFT/X/F: RUN & FIRE  SPACE/Z: JUMP  M: MUTE  L: LANG",
   "game_over_heading": "GAME OVER",
@@ -14,7 +14,9 @@
   "stage_clear_subtitle": "GET READY FOR THE NEXT STAGE!",
   "stage_clear_score": "SCORE",
   "stage_clear_prompt": "PRESS ENTER OR SPACE TO CONTINUE",
-  "world_clear_heading": "WORLD 1 COMPLETE!",
+  "castle_clear_heading": "THANK YOU MARIO!",
+  "castle_clear_subtitle": "BUT OUR PRINCESS IS IN ANOTHER CASTLE!",
+  "world_clear_heading": "ALL 8 WORLDS COMPLETE!",
   "world_clear_subtitle": "THANK YOU MARIO! THE PRINCESS IS SAVED!",
   "world_clear_prompt": "PRESS ENTER OR SPACE TO PLAY AGAIN"
 }

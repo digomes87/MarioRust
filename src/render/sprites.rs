@@ -28,6 +28,15 @@ pub struct SpriteAtlas {
     pub bowser_flame: Texture2D,
     pub axe: Texture2D,
     pub princess: Texture2D,
+    pub toad: Texture2D,
+    pub buzzy_beetle: Texture2D,
+    pub spiny: Texture2D,
+    pub piranha_plant: Texture2D,
+    pub cheep_cheep: Texture2D,
+    pub blooper: Texture2D,
+    pub hammer_bro: Texture2D,
+    pub bullet_bill: Texture2D,
+    pub hammer: Texture2D,
     pub coin: Texture2D,
 }
 
@@ -61,6 +70,15 @@ impl SpriteAtlas {
             bowser_flame: make_texture(BOWSER_FLAME_SPRITE, fireball_palette),
             axe: make_texture(AXE_SPRITE, axe_palette),
             princess: make_texture(PRINCESS_SPRITE, princess_palette),
+            toad: make_texture(TOAD_SPRITE, toad_palette),
+            buzzy_beetle: make_texture(BUZZY_BEETLE_SPRITE, buzzy_palette),
+            spiny: make_texture(SPINY_SPRITE, spiny_palette),
+            piranha_plant: make_texture(PIRANHA_SPRITE, piranha_palette),
+            cheep_cheep: make_texture(CHEEP_SPRITE, cheep_palette),
+            blooper: make_texture(BLOOPER_SPRITE, blooper_palette),
+            hammer_bro: make_texture(HAMMER_BRO_SPRITE, koopa_palette),
+            bullet_bill: make_texture(BULLET_BILL_SPRITE, bullet_palette),
+            hammer: make_texture(HAMMER_SPRITE, axe_palette),
             coin: make_texture(COIN_SPRITE, coin_palette),
         }
     }
@@ -178,6 +196,75 @@ fn princess_palette(ch: u8) -> Option<[u8; 4]> {
         b'Y' => Some([252, 212, 56, 255]),
         b'S' => Some([252, 204, 156, 255]),
         b'K' => Some([24, 24, 24, 255]),
+        _ => None,
+    }
+}
+
+fn toad_palette(ch: u8) -> Option<[u8; 4]> {
+    match ch {
+        b'W' => Some([252, 252, 252, 255]),
+        b'R' => Some([228, 40, 32, 255]),
+        b'B' => Some([36, 76, 212, 255]),
+        b'S' => Some([252, 204, 152, 255]),
+        b'K' => Some([20, 20, 20, 255]),
+        _ => None,
+    }
+}
+
+fn buzzy_palette(ch: u8) -> Option<[u8; 4]> {
+    match ch {
+        b'D' => Some([28, 44, 108, 255]),
+        b'B' => Some([68, 104, 184, 255]),
+        b'S' => Some([244, 204, 152, 255]),
+        b'K' => Some([16, 16, 20, 255]),
+        _ => None,
+    }
+}
+
+fn spiny_palette(ch: u8) -> Option<[u8; 4]> {
+    match ch {
+        b'R' => Some([220, 36, 28, 255]),
+        b'W' => Some([252, 248, 232, 255]),
+        b'Y' => Some([252, 204, 72, 255]),
+        b'K' => Some([20, 20, 20, 255]),
+        _ => None,
+    }
+}
+
+fn piranha_palette(ch: u8) -> Option<[u8; 4]> {
+    match ch {
+        b'R' => Some([224, 40, 28, 255]),
+        b'W' => Some([252, 252, 252, 255]),
+        b'G' => Some([0, 168, 44, 255]),
+        b'L' => Some([116, 228, 84, 255]),
+        _ => None,
+    }
+}
+
+fn cheep_palette(ch: u8) -> Option<[u8; 4]> {
+    match ch {
+        b'R' => Some([232, 52, 32, 255]),
+        b'Y' => Some([252, 212, 76, 255]),
+        b'W' => Some([252, 252, 252, 255]),
+        b'K' => Some([20, 20, 20, 255]),
+        _ => None,
+    }
+}
+
+fn blooper_palette(ch: u8) -> Option<[u8; 4]> {
+    match ch {
+        b'W' => Some([248, 248, 252, 255]),
+        b'B' => Some([180, 204, 244, 255]),
+        b'K' => Some([20, 20, 32, 255]),
+        _ => None,
+    }
+}
+
+fn bullet_palette(ch: u8) -> Option<[u8; 4]> {
+    match ch {
+        b'K' => Some([28, 28, 34, 255]),
+        b'G' => Some([88, 92, 108, 255]),
+        b'W' => Some([252, 252, 252, 255]),
         _ => None,
     }
 }
@@ -713,4 +800,139 @@ const PRINCESS_SPRITE: &[&str] = &[
     ".PPPPPPPPPPPPPP.",
     ".WWWWWWWWWWWWWW.",
     "....KK....KK....",
+];
+
+const TOAD_SPRITE: &[&str] = &[
+    "....WWWWWWWW....",
+    "..WWRRWWWWRRWW..",
+    ".WWWRRWWWWRRWWW.",
+    ".WWWWWWWWWWWWWW.",
+    ".WWRRWWWWWWRRWW.",
+    "..WWWWWWWWWWWW..",
+    "....SSSSSSSS....",
+    "...SSKSSSSKSS...",
+    "....SSSSSSSS....",
+    "...BBWWWWWWBB...",
+    "..BBBWWWWWWBBB..",
+    "...BBWWWWWWBB...",
+    "....WWWWWWWW....",
+    "....WW....WW....",
+    "...KKK....KKK...",
+    "................",
+];
+
+const BUZZY_BEETLE_SPRITE: &[&str] = &[
+    "....DDDDDDDD....",
+    "..DDBBBBBBBBDD..",
+    ".DBBDDDDDDDDBBD.",
+    "DDDDDDDDDDDDDDDD",
+    "DBDDDDDDDDDDDDBD",
+    "DDDDDDDDDDDDDDDD",
+    ".DDDDDDDDDDDDDD.",
+    "..SSSSSSSSSSSS..",
+    "..SSKSSSSSSKSS..",
+    "..SSSSSSSSSSSS..",
+    "...KKK....KKK...",
+    "................",
+];
+
+const SPINY_SPRITE: &[&str] = &[
+    "...W...WW...W...",
+    "..WRW.WRRW.WRW..",
+    "..RRRRRRRRRRRR..",
+    ".RRRRRRRRRRRRRR.",
+    "WRRRRRRRRRRRRRRW",
+    "RRRRRRRRRRRRRRRR",
+    ".RRRRRRRRRRRRRR.",
+    "..YYYYYYYYYYYY..",
+    "..YYKYYYYYYKYY..",
+    "..YYYYYYYYYYYY..",
+    "...KKK....KKK...",
+    "................",
+];
+
+const PIRANHA_SPRITE: &[&str] = &[
+    "...W........W...",
+    "..WRR......RRW..",
+    ".WRRWW....WWRRW.",
+    ".RRRRW....WRRRR.",
+    ".RRRRRRRRRRRRRR.",
+    "..RRWWRRRRWWWR..",
+    "...RRRRRRRRRR...",
+    ".....GGGGGG.....",
+    "......GGGG......",
+    "...GG.GGGG.GG...",
+    "..GLLGGGGGGLLG..",
+    "...GGGGGGGGGG...",
+    "......GGGG......",
+    "......GGGG......",
+    "......GGGG......",
+    "................",
+];
+
+const CHEEP_SPRITE: &[&str] = &[
+    ".....RRRRRR.....",
+    "...RRRRRRRRRR...",
+    "..RRWWKRRRRRYR..",
+    ".RRRWWKRRRRRYYR.",
+    "RRRRRRRRRRRRYYYR",
+    "RRRRRRRRRRRRYYR.",
+    ".RRRRRYYYYYRRR..",
+    "..YYYYYYYYYY....",
+    "....YYYYYY......",
+    "................",
+];
+
+const BLOOPER_SPRITE: &[&str] = &[
+    "......WWWW......",
+    "....WWWWWWWW....",
+    "...WWWWWWWWWW...",
+    "..WWWWWWWWWWWW..",
+    "..WWKKWWWWKKWW..",
+    "..WWKKWWWWKKWW..",
+    "..WWWWWWWWWWWW..",
+    "...WWBBBBBBWW...",
+    "..WW.WW..WW.WW..",
+    ".WW..WW..WW..WW.",
+    ".WW..WW..WW..WW.",
+    "................",
+];
+
+const HAMMER_BRO_SPRITE: &[&str] = &[
+    "....GGGGGGGG....",
+    "...GGGGGGGGGG...",
+    "...GWWKGGKWWG...",
+    "...GYYYYYYYYG...",
+    "....YYYYYYYY....",
+    "...GGGGGGGGGG...",
+    "..GGGLLLLLLGGG..",
+    "..GGLLLLLLLLGG..",
+    "..GGGGGGGGGGGG..",
+    "...GWWWWWWWWG...",
+    "....YYYYYYYY....",
+    "....YYY..YYY....",
+    "...KKK....KKK...",
+    "................",
+];
+
+const BULLET_BILL_SPRITE: &[&str] = &[
+    "....KKKKKKKKKK..",
+    "..KKGGGGGGGGKKK.",
+    ".KKGGWWKKKKKKK..",
+    "KKKGGWWKKKKKKKK.",
+    "KKKKKKKKKKKKKKK.",
+    "KKKWWWWKKKKKKKK.",
+    ".KKKKKKKKKKKKK..",
+    "..KKKKKKKKKKKK..",
+];
+
+const HAMMER_SPRITE: &[&str] = &[
+    "..OOOOOO..",
+    ".OOYYYYOO.",
+    ".OYYYYYYO.",
+    "..OOOHHO..",
+    "....HH....",
+    "....HH....",
+    "....HH....",
+    "....HH....",
 ];

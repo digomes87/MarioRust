@@ -10,11 +10,15 @@ use crate::render::sprites::SpriteAtlas;
 
 const SKY_BLUE: Color = Color::from_rgba(92, 148, 252, 255);
 const DARK_BG: Color = Color::from_rgba(8, 8, 12, 255);
+const NIGHT_BG: Color = Color::from_rgba(12, 18, 46, 255);
+const WATER_BG: Color = Color::from_rgba(24, 72, 168, 255);
 
 pub fn draw_world(state: &GameState, atlas: &SpriteAtlas) {
     let bg = match state.level.theme {
         StageTheme::Overworld | StageTheme::Athletic => SKY_BLUE,
         StageTheme::Underground | StageTheme::Castle => DARK_BG,
+        StageTheme::Night => NIGHT_BG,
+        StageTheme::Underwater => WATER_BG,
     };
     clear_background(bg);
 
@@ -38,11 +42,12 @@ pub fn draw_world(state: &GameState, atlas: &SpriteAtlas) {
     if state.level.has_flagpole {
         draw_flag(state);
     }
-    draw_rescue_character(&state.level, atlas);
+    draw_rescue_character(state, atlas);
     draw_items(state, atlas);
     draw_pop_coins(&state.level, atlas);
     draw_brick_shards(&state.level);
     draw_enemies(state, atlas);
+    draw_enemy_projectiles(state, atlas);
     draw_boss(state, atlas);
     draw_fireballs(state, atlas);
     draw_player(state, atlas);
@@ -424,6 +429,18 @@ fn draw_tile(
                 },
             );
         }
+        TileKind::Cannon => {
+            draw_rectangle(x, y, TILE_SIZE, TILE_SIZE, Color::from_rgba(24, 24, 30, 255));
+            draw_rectangle(x + 2.0, y + 3.0, TILE_SIZE - 4.0, 4.0, Color::from_rgba(72, 76, 92, 255));
+            draw_circle(x + 8.0, y + 10.0, 3.0, Color::from_rgba(232, 232, 232, 255));
+            draw_rectangle_lines(x, y, TILE_SIZE, TILE_SIZE, 1.0, Color::from_rgba(120, 120, 132, 255));
+        }
+        TileKind::Coral => {
+            draw_rectangle(x, y, TILE_SIZE, TILE_SIZE, Color::from_rgba(216, 76, 120, 255));
+            draw_rectangle(x + 2.0, y + 2.0, 5.0, 5.0, Color::from_rgba(248, 140, 172, 255));
+            draw_rectangle(x + 9.0, y + 8.0, 5.0, 5.0, Color::from_rgba(248, 140, 172, 255));
+            draw_rectangle_lines(x, y, TILE_SIZE, TILE_SIZE, 1.0, Color::from_rgba(128, 28, 64, 255));
+        }
     }
 }
 
@@ -472,15 +489,42 @@ fn draw_fire_bars(level: &Level, atlas: &SpriteAtlas) {
     }
 }
 
-fn draw_rescue_character(level: &Level, atlas: &SpriteAtlas) {
-    if let Some(pos) = level.rescue_pos {
+fn draw_rescue_character(state: &GameState, atlas: &SpriteAtlas) {
+    if let Some(pos) = state.level.rescue_pos {
+        let texture = if state.stage_id.is_final_castle() {
+            &atlas.princess
+        } else {
+            &atlas.toad
+        };
         draw_texture_ex(
-            &atlas.princess,
+            texture,
             pos.x,
             pos.y,
             WHITE,
             DrawTextureParams {
                 dest_size: Some(Vec2::new(16.0, 24.0)),
+                ..Default::default()
+            },
+        );
+    }
+}
+
+fn draw_enemy_projectiles(state: &GameState, atlas: &SpriteAtlas) {
+    for proj in &state.enemy_projectiles {
+        if !proj.alive {
+            continue;
+        }
+        let flip_x = (proj.anim_timer as usize).is_multiple_of(2);
+        let flip_y = ((proj.anim_timer as usize) / 2).is_multiple_of(2);
+        draw_texture_ex(
+            &atlas.hammer,
+            proj.rect.x,
+            proj.rect.y,
+            WHITE,
+            DrawTextureParams {
+                dest_size: Some(Vec2::new(proj.rect.w, proj.rect.h)),
+                flip_x,
+                flip_y,
                 ..Default::default()
             },
         );
@@ -637,13 +681,20 @@ fn draw_enemy(enemy: &Enemy, atlas: &SpriteAtlas) {
             }
         }
         (EnemyKind::Koopa, EnemyState::ShellIdle | EnemyState::ShellMoving) => &atlas.koopa_shell,
-        (EnemyKind::Koopa, _) => {
+        (EnemyKind::Koopa | EnemyKind::Paratroopa, _) => {
             if walk_frame == 0 {
                 &atlas.koopa_walk1
             } else {
                 &atlas.koopa_walk2
             }
         }
+        (EnemyKind::BuzzyBeetle, _) => &atlas.buzzy_beetle,
+        (EnemyKind::Spiny, _) => &atlas.spiny,
+        (EnemyKind::PiranhaPlant, _) => &atlas.piranha_plant,
+        (EnemyKind::CheepCheep, _) => &atlas.cheep_cheep,
+        (EnemyKind::Blooper, _) => &atlas.blooper,
+        (EnemyKind::HammerBro, _) => &atlas.hammer_bro,
+        (EnemyKind::BulletBill, _) => &atlas.bullet_bill,
     };
 
     let flip_x = enemy.facing == Direction::Right;
@@ -661,6 +712,11 @@ fn draw_enemy(enemy: &Enemy, atlas: &SpriteAtlas) {
             ..Default::default()
         },
     );
+
+    if enemy.kind == EnemyKind::Paratroopa && enemy.state == EnemyState::Walking {
+        let wing_y = enemy.rect.y + 4.0 + if walk_frame == 0 { -2.0 } else { 1.0 };
+        draw_rectangle(enemy.rect.x + 8.0, wing_y, 7.0, 4.0, WHITE);
+    }
 }
 
 fn draw_player(state: &GameState, atlas: &SpriteAtlas) {
