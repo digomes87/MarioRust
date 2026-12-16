@@ -1,7 +1,7 @@
 use macroquad::prelude::*;
 
 use play_mario::audio::SoundBank;
-use play_mario::game::state::GameState;
+use play_mario::game::state::{GamePhase, GameState};
 use play_mario::game::types::{FIXED_DT, InputState};
 use play_mario::i18n::{Locale, TextCatalog};
 use play_mario::render::hud::draw_hud_and_overlays;
@@ -22,7 +22,7 @@ fn window_conf() -> Conf {
 #[macroquad::main(window_conf)]
 async fn main() {
     let atlas = SpriteAtlas::build();
-    let sound_bank = SoundBank::load().await;
+    let mut sound_bank = SoundBank::load().await;
     let mut locale = Locale::PtBr;
     let mut catalog = TextCatalog::load(locale);
     let mut state = GameState::new();
@@ -32,6 +32,9 @@ async fn main() {
         if is_key_pressed(KeyCode::L) {
             locale = locale.toggle();
             catalog = TextCatalog::load(locale);
+        }
+        if is_key_pressed(KeyCode::M) {
+            sound_bank.toggle_mute();
         }
 
         let mut frame_input = read_input();
@@ -46,6 +49,8 @@ async fn main() {
             frame_input.restart_pressed = false;
             accumulator -= FIXED_DT;
         }
+
+        sound_bank.sync_bgm(state.phase == GamePhase::Playing);
 
         for event in state.drain_sounds() {
             sound_bank.play(event);
