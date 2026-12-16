@@ -1,0 +1,11 @@
+/target
+Cargo.lock
+.DS_Store
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+TASK.md
+PROGRESS.md
+.claude/
+.cursor/
+.github/copilot-instructions.md
