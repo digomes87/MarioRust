@@ -8,7 +8,7 @@
   "title_heading": "SUPER MARIO BROS",
   "title_subtitle": "MUNDO 1-1",
   "title_prompt": "PRESSIONE ENTER OU ESPACO PARA COMECAR",
-  "controls_hint": "SETAS/WASD: MOVER  SHIFT: CORRER  ESPACO/Z: PULAR  L: IDIOMA",
+  "controls_hint": "SETAS/WASD: MOVER  SHIFT/X/F: CORRER/FOGO  ESPACO/Z: PULAR  L: IDIOMA",
   "game_over_heading": "FIM DE JOGO",
   "game_over_prompt": "PRESSIONE ENTER OU ESPACO PARA TENTAR DE NOVO",
   "stage_clear_heading": "FASE CONCLUIDA!",

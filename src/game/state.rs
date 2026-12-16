@@ -1,5 +1,6 @@
 use crate::game::enemy::{Enemy, EnemyState};
-use crate::game::item::Item;
+use crate::game::fireball::Fireball;
+use crate::game::item::{Item, ItemKind};
 use crate::game::level::{BlockHitOutcome, Level};
 use crate::game::physics::{GRAVITY_FALL, MAX_FALL_SPEED, STOMP_BOUNCE_VELOCITY, move_and_collide};
 use crate::game::player::Player;
@@ -30,6 +31,7 @@ pub struct GameState {
     pub player: Player,
     pub enemies: Vec<Enemy>,
     pub items: Vec<Item>,
+    pub fireballs: Vec<Fireball>,
     pub camera_x: f32,
     pub score: u32,
     pub coins: u32,
@@ -65,6 +67,7 @@ impl GameState {
             player,
             enemies,
             items: Vec::new(),
+            fireballs: Vec::new(),
             camera_x: 0.0,
             score: 0,
             coins: 0,
@@ -95,6 +98,7 @@ impl GameState {
             .map(Enemy::from_spawn)
             .collect();
         self.items.clear();
+        self.fireballs.clear();
         self.camera_x = 0.0;
         self.time_remaining = INITIAL_TIME;
         self.flag_y = (self.level.flagpole_top_y as f32 + 0.5) * TILE_SIZE;
@@ -150,6 +154,19 @@ impl GameState {
             self.sound_events.push(SoundEvent::Jump);
         }
 
+        if input.fire_pressed && self.player.can_shoot_fire() && self.fireballs.len() < 2 {
+            let spawn_x = match self.player.facing {
+                Direction::Right => self.player.rect.right(),
+                Direction::Left => self.player.rect.left() - 8.0,
+            };
+            let spawn_y = self.player.rect.top() + 8.0;
+            self.fireballs.push(Fireball::spawn(
+                Vec2f::new(spawn_x, spawn_y),
+                self.player.facing,
+            ));
+            self.sound_events.push(SoundEvent::Fireball);
+        }
+
         let moved = move_and_collide(
             &mut self.player.rect,
             &mut self.player.vel,
@@ -171,8 +188,10 @@ impl GameState {
         self.update_camera();
         self.activate_nearby_enemies();
         self.update_items(dt);
+        self.update_fireballs(dt);
         self.update_enemies(dt);
         self.resolve_player_item_collisions();
+        self.resolve_fireball_enemy_collisions();
         self.resolve_enemy_shell_collisions();
         self.resolve_player_enemy_collisions();
         self.level.update_effects(dt);
@@ -210,7 +229,12 @@ impl GameState {
                 self.hit_entities_above_block(tx, ty);
             }
             BlockHitOutcome::SpawnPowerUp => {
-                self.items.push(Item::spawn_mushroom_from_block(tx, ty));
+                let item = if self.player.is_super() {
+                    Item::spawn_fire_flower_from_block(tx, ty)
+                } else {
+                    Item::spawn_mushroom_from_block(tx, ty)
+                };
+                self.items.push(item);
                 self.sound_events.push(SoundEvent::PowerUpAppear);
                 self.hit_entities_above_block(tx, ty);
             }
@@ -289,6 +313,39 @@ impl GameState {
             .retain(|item| !item.collected && item.rect.top() <= max_y);
     }
 
+    fn update_fireballs(&mut self, dt: f32) {
+        for fireball in &mut self.fireballs {
+            fireball.update(&self.level, self.camera_x, dt);
+        }
+        self.fireballs.retain(|fb| fb.alive);
+    }
+
+    fn resolve_fireball_enemy_collisions(&mut self) {
+        for fireball in &mut self.fireballs {
+            if !fireball.alive {
+                continue;
+            }
+            for enemy in &mut self.enemies {
+                if !enemy.active {
+                    continue;
+                }
+                if matches!(enemy.state, EnemyState::Flipped | EnemyState::Squashed(_)) {
+                    continue;
+                }
+                if fireball.rect.intersects(&enemy.rect) {
+                    fireball.alive = false;
+                    enemy.flip_kill(fireball.facing);
+                    self.score += 200;
+                    self.level
+                        .add_floating_score(Vec2f::new(enemy.rect.x, enemy.rect.y - 4.0), "200");
+                    self.sound_events.push(SoundEvent::Kick);
+                    break;
+                }
+            }
+        }
+        self.fireballs.retain(|fb| fb.alive);
+    }
+
     fn update_enemies(&mut self, dt: f32) {
         for enemy in &mut self.enemies {
             enemy.update(&self.level, dt);
@@ -332,7 +389,14 @@ impl GameState {
                 continue;
             }
             item.collected = true;
-            self.player.grow();
+            match item.kind {
+                ItemKind::SuperMushroom => {
+                    self.player.grow();
+                }
+                ItemKind::FireFlower => {
+                    self.player.grow_to_fire();
+                }
+            }
             self.score += 1000;
             self.level
                 .add_floating_score(Vec2f::new(item.rect.x, item.rect.y - 8.0), "1000");

@@ -1,6 +1,7 @@
 use macroquad::prelude::*;
 
 use crate::game::enemy::{Enemy, EnemyKind, EnemyState};
+use crate::game::item::ItemKind;
 use crate::game::level::{Level, SceneryKind, TileKind};
 use crate::game::player::{PlayerAnim, PlayerSize};
 use crate::game::state::{GamePhase, GameState};
@@ -12,12 +13,14 @@ const SKY_BLUE: Color = Color::from_rgba(92, 148, 252, 255);
 pub fn draw_world(state: &GameState, atlas: &SpriteAtlas) {
     clear_background(SKY_BLUE);
 
-    let camera = Camera2D::from_display_rect(Rect::new(
-        state.camera_x.floor(),
-        0.0,
-        VIEWPORT_WIDTH,
-        VIEWPORT_HEIGHT,
-    ));
+    let camera = Camera2D {
+        target: vec2(
+            state.camera_x.floor() + VIEWPORT_WIDTH * 0.5,
+            VIEWPORT_HEIGHT * 0.5,
+        ),
+        zoom: vec2(2.0 / VIEWPORT_WIDTH, 2.0 / VIEWPORT_HEIGHT),
+        ..Default::default()
+    };
     set_camera(&camera);
 
     draw_scenery(&state.level, state.camera_x);
@@ -28,6 +31,7 @@ pub fn draw_world(state: &GameState, atlas: &SpriteAtlas) {
     draw_pop_coins(&state.level, atlas);
     draw_brick_shards(&state.level);
     draw_enemies(state, atlas);
+    draw_fireballs(state, atlas);
     draw_player(state, atlas);
     draw_floating_scores(&state.level);
 
@@ -299,13 +303,45 @@ fn draw_items(state: &GameState, atlas: &SpriteAtlas) {
         if item.collected {
             continue;
         }
+        let texture = match item.kind {
+            ItemKind::SuperMushroom => &atlas.mushroom,
+            ItemKind::FireFlower => {
+                if (item.anim_timer as usize).is_multiple_of(2) {
+                    &atlas.fire_flower_1
+                } else {
+                    &atlas.fire_flower_2
+                }
+            }
+        };
         draw_texture_ex(
-            &atlas.mushroom,
+            texture,
             item.rect.x,
             item.rect.y,
             WHITE,
             DrawTextureParams {
                 dest_size: Some(Vec2::new(item.rect.w, item.rect.h)),
+                ..Default::default()
+            },
+        );
+    }
+}
+
+fn draw_fireballs(state: &GameState, atlas: &SpriteAtlas) {
+    for fireball in &state.fireballs {
+        if !fireball.alive {
+            continue;
+        }
+        let flip_x = (fireball.anim_timer as usize).is_multiple_of(2);
+        let flip_y = ((fireball.anim_timer as usize) / 2).is_multiple_of(2);
+        draw_texture_ex(
+            &atlas.fireball,
+            fireball.rect.x,
+            fireball.rect.y,
+            WHITE,
+            DrawTextureParams {
+                dest_size: Some(Vec2::new(fireball.rect.w, fireball.rect.h)),
+                flip_x,
+                flip_y,
                 ..Default::default()
             },
         );
@@ -408,6 +444,9 @@ fn draw_player(state: &GameState, atlas: &SpriteAtlas) {
         (PlayerSize::Super, PlayerAnim::Jump | PlayerAnim::FlagSlide) => &atlas.mario_super_jump,
         (PlayerSize::Super, PlayerAnim::Walk(1 | 2)) => &atlas.mario_super_walk1,
         (PlayerSize::Super, _) => &atlas.mario_super_idle,
+        (PlayerSize::Fire, PlayerAnim::Jump | PlayerAnim::FlagSlide) => &atlas.mario_fire_jump,
+        (PlayerSize::Fire, PlayerAnim::Walk(1 | 2)) => &atlas.mario_fire_walk1,
+        (PlayerSize::Fire, _) => &atlas.mario_fire_idle,
     };
 
     let draw_w = 16.0;

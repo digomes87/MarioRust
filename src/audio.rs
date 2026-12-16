@@ -13,7 +13,7 @@ pub struct SoundBank {
 impl SoundBank {
     pub async fn load() -> Self {
         let mut sounds = HashMap::new();
-        let definitions: [(SoundEvent, Vec<u8>); 12] = [
+        let definitions: [(SoundEvent, Vec<u8>); 13] = [
             (
                 SoundEvent::Jump,
                 build_sweep_wav(260.0, 620.0, 0.14, 0.22),
@@ -54,6 +54,10 @@ impl SoundBank {
                     ],
                     0.25,
                 ),
+            ),
+            (
+                SoundEvent::Fireball,
+                build_sweep_wav(880.0, 260.0, 0.08, 0.22),
             ),
             (
                 SoundEvent::Stomp,
