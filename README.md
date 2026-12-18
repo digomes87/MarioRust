@@ -2,6 +2,20 @@
 
 Classic 2D side-scrolling platformer recreating all **8 classic Worlds + original bonus World 9: Starlight Realm (36 stages, 1-1 through 9-4)** in Rust using `macroquad`.
 
+## Screenshots
+
+| World 1-1 (Overworld) | World 1-2 (Underground) |
+|---|---|
+| ![World 1-1](docs/screenshots/world-1-1.png) | ![World 1-2](docs/screenshots/world-1-2.png) |
+
+| World 2-2 (Underwater) | World 1-4 (Castle & Bowser) |
+|---|---|
+| ![World 2-2](docs/screenshots/world-2-2.png) | ![World 1-4](docs/screenshots/world-1-4.png) |
+
+| World 9-1 (Starlight Realm - Bonus World) |
+|---|
+| ![World 9-1](docs/screenshots/world-9-1.png) |
+
 ## Features
 
 - **All 9 Worlds (36 Stages)**:
