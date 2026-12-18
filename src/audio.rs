@@ -227,9 +227,9 @@ fn midi_to_hz(midi: u8) -> f32 {
 }
 
 pub fn build_overworld_bgm_wav() -> Vec<u8> {
-    // 1 beat = 1 eighth-note at ~200 BPM (quarter = 0.60s, eighth = 0.15s).
-    const BEAT_SEC: f32 = 0.15;
-    const T: f32 = 4.0 / 3.0; // Triplet duration (3 notes over 4 eighths).
+    // Original NES NTSC Overworld tempo: 7 frames @ 60.1Hz per 16th-note (~128.7 BPM).
+    const BEAT_SEC: f32 = 0.1165;
+    const T: f32 = 4.0 / 3.0; // Triplet duration (3 notes over 4 sixteenths).
 
     let intro_lead = [
         staccato(76, 1.0),
@@ -451,7 +451,7 @@ pub fn build_overworld_bgm_wav() -> Vec<u8> {
 }
 
 pub fn build_underground_bgm_wav() -> Vec<u8> {
-    const BEAT_SEC: f32 = 0.15;
+    const BEAT_SEC: f32 = 0.1165;
     let riff_c = [
         staccato(48, 1.0),
         staccato(60, 1.0),
@@ -510,8 +510,8 @@ pub fn build_underground_bgm_wav() -> Vec<u8> {
 }
 
 pub fn build_underwater_bgm_wav() -> Vec<u8> {
-    // Classic 3/4 waltz (~145 BPM quarter = 0.41s, eighth = 0.205s).
-    const BEAT_SEC: f32 = 0.205;
+    // Classic 3/4 waltz underwater tempo.
+    const BEAT_SEC: f32 = 0.145;
     let lead = [
         note(62, 1.0),
         note(64, 1.0),
@@ -601,8 +601,8 @@ pub fn build_underwater_bgm_wav() -> Vec<u8> {
 }
 
 pub fn build_castle_bgm_wav() -> Vec<u8> {
-    // Fast tense castle ostinato (~135 BPM sixteenths = 0.11s).
-    const BEAT_SEC: f32 = 0.11;
+    // Fast tense castle ostinato.
+    const BEAT_SEC: f32 = 0.095;
     let pattern_a = [
         staccato(62, 1.0),
         staccato(61, 1.0),
@@ -750,13 +750,13 @@ fn render_event_channel(
                 WaveShape::Triangle => 1.0 - 4.0 * (phase - 0.5).abs(),
             };
             let t = i as f32 / active_samples as f32;
-            let attack = (i as f32 / 140.0).min(1.0);
-            let release = if t > 0.88 {
-                (1.0 - t) / 0.12
-            } else {
-                1.0
+            let attack = (i as f32 / 90.0).min(1.0);
+            let decay = match shape {
+                WaveShape::Triangle => 1.0,
+                WaveShape::Pulse25 | WaveShape::Pulse50 => (-t * 2.2).exp(),
             };
-            mix[idx] += raw * volume * attack * release;
+            let release = if t > 0.85 { (1.0 - t) / 0.15 } else { 1.0 };
+            mix[idx] += raw * volume * attack * decay * release;
         }
     }
 }
