@@ -2,6 +2,8 @@
 
 Classic 2D side-scrolling platformer recreating all **8 classic Worlds + original bonus World 9: Starlight Realm (36 stages, 1-1 through 9-4)** in Rust using `macroquad`.
 
+**[Play in Browser (GitHub Pages)](https://digomes87.github.io/MarioRust/)** — compiled to WebAssembly (`wasm32-unknown-unknown`), runs directly in modern browsers with WebGL + Web Audio.
+
 ## Screenshots
 
 | World 1-1 (Overworld) | World 1-2 (Underground) |
@@ -65,9 +67,22 @@ For a deep dive into every subsystem, see **[docs/ENGINE.md](docs/ENGINE.md)**.
 
 ## Running
 
+Native desktop:
+
 ```bash
 cargo run --release
 ```
+
+WebAssembly (browser):
+
+```bash
+rustup target add wasm32-unknown-unknown
+cargo build --release --target wasm32-unknown-unknown
+cp target/wasm32-unknown-unknown/release/play-mario.wasm web/
+python3 -m http.server 8000 --directory web
+```
+
+Then open `http://localhost:8000` in your browser.
 
 ## Controls
 
@@ -99,12 +114,17 @@ cargo run --example capture_screenshots
 ## Project Structure
 
 ```text
+.github/workflows/
+  pages.yml                 # Automated WebAssembly build & GitHub Pages deploy
 assets/i18n/                # Embedded UI text catalogs (en.json, pt-BR.json)
 docs/
   ENGINE.md                 # Detailed engine architecture & Rust design notes
   screenshots/              # Gameplay screenshots captured from the engine
 examples/
   capture_screenshots.rs    # Automated screenshot capture tool
+web/
+  index.html                # WebAssembly host page for GitHub Pages
+  mq_js_bundle.js           # Macroquad WebGL & Web Audio JS glue
 src/
   audio.rs                  # Procedural 44.1kHz PCM WAV synthesizer (SFX + 5 BGM tracks)
   i18n.rs                   # Embedded JSON text catalog loader
