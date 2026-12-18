@@ -437,3 +437,27 @@ fn all_four_bgm_wavs_have_valid_headers() {
         assert_eq!(&wav[36..40], b"data");
     }
 }
+
+#[test]
+fn input_latching_preserves_jump_press_across_sub_step_frames() {
+    let mut pending = InputState::default();
+    pending.merge_frame(&InputState {
+        right: true,
+        jump_pressed: true,
+        jump_held: true,
+        ..Default::default()
+    });
+    pending.merge_frame(&InputState {
+        right: true,
+        jump_pressed: false,
+        jump_held: true,
+        ..Default::default()
+    });
+    assert!(pending.jump_pressed);
+    assert!(pending.right);
+
+    pending.clear_presses();
+    assert!(!pending.jump_pressed);
+    assert!(pending.right);
+    assert!(pending.jump_held);
+}

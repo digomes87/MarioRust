@@ -198,6 +198,35 @@ pub struct InputState {
     pub restart_pressed: bool,
 }
 
+impl InputState {
+    pub fn merge_frame(&mut self, frame: &InputState) {
+        self.left = frame.left;
+        self.right = frame.right;
+        self.run = frame.run;
+        self.jump_held = frame.jump_held;
+
+        self.left_pressed |= frame.left_pressed;
+        self.right_pressed |= frame.right_pressed;
+        self.up_pressed |= frame.up_pressed;
+        self.down_pressed |= frame.down_pressed;
+        self.fire_pressed |= frame.fire_pressed;
+        self.jump_pressed |= frame.jump_pressed;
+        self.confirm_pressed |= frame.confirm_pressed;
+        self.restart_pressed |= frame.restart_pressed;
+    }
+
+    pub fn clear_presses(&mut self) {
+        self.left_pressed = false;
+        self.right_pressed = false;
+        self.up_pressed = false;
+        self.down_pressed = false;
+        self.fire_pressed = false;
+        self.jump_pressed = false;
+        self.confirm_pressed = false;
+        self.restart_pressed = false;
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SoundEvent {
     Jump,
