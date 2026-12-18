@@ -54,18 +54,24 @@ pub struct Bowser {
 
 impl Bowser {
     pub fn new(spawn: Vec2f) -> Self {
+        Self::new_for_world(spawn, 1)
+    }
+
+    pub fn new_for_world(spawn: Vec2f, world: u8) -> Self {
+        let hp = if world >= 9 { 8 } else { BOWSER_MAX_HP };
+        let fire_interval = if world >= 9 { 1.6 } else { 2.1 };
         Self {
             rect: RectF::new(spawn.x, spawn.y, BOWSER_WIDTH, BOWSER_HEIGHT),
             vel: Vec2f::default(),
             facing: Direction::Left,
-            hp: BOWSER_MAX_HP,
+            hp,
             active: false,
             defeated: false,
             patrol_min_x: spawn.x - 5.5 * TILE_SIZE,
             patrol_max_x: spawn.x + 2.5 * TILE_SIZE,
             move_dir: -1.0,
             jump_timer: 1.6,
-            fire_timer: 2.1,
+            fire_timer: fire_interval,
             anim_timer: 0.0,
         }
     }

@@ -1,5 +1,5 @@
 {
-  "window_title": "PlayMario - Worlds 1 to 8",
+  "window_title": "PlayMario - Worlds 1 to 9",
   "hud_mario": "MARIO",
   "hud_world": "WORLD",
   "hud_time": "TIME",
@@ -16,7 +16,7 @@
   "stage_clear_prompt": "PRESS ENTER OR SPACE TO CONTINUE",
   "castle_clear_heading": "THANK YOU MARIO!",
   "castle_clear_subtitle": "BUT OUR PRINCESS IS IN ANOTHER CASTLE!",
-  "world_clear_heading": "ALL 8 WORLDS COMPLETE!",
+  "world_clear_heading": "ALL 9 WORLDS COMPLETE!",
   "world_clear_subtitle": "THANK YOU MARIO! THE PRINCESS IS SAVED!",
   "world_clear_prompt": "PRESS ENTER OR SPACE TO PLAY AGAIN"
 }

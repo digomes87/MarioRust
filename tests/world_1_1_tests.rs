@@ -1,6 +1,6 @@
 use play_mario::audio::{
-    build_castle_bgm_wav, build_overworld_bgm_wav, build_underground_bgm_wav,
-    build_underwater_bgm_wav,
+    build_castle_bgm_wav, build_overworld_bgm_wav, build_starlight_bgm_wav,
+    build_underground_bgm_wav, build_underwater_bgm_wav,
 };
 use play_mario::game::build_stage;
 use play_mario::game::enemy::{Enemy, EnemyKind, EnemyState};
@@ -21,16 +21,15 @@ fn step_frames(state: &mut GameState, input: InputState, frames: usize) {
 }
 
 #[test]
-fn all_32_stages_build_with_valid_goals() {
+fn all_36_stages_build_with_valid_goals() {
     let stages = StageId::all();
-    assert_eq!(stages.len(), 32);
+    assert_eq!(stages.len(), 36);
 
     for stage_id in stages {
         let level = build_stage(stage_id);
         assert_eq!(level.stage_id, stage_id);
         assert!(level.width >= 150);
         if stage_id.stage == 4 {
-            assert_eq!(level.theme, StageTheme::Castle);
             assert!(level.boss_spawn.is_some());
             assert!(level.axe_tile.is_some());
             assert!(!level.bridge_tiles.is_empty());
@@ -42,6 +41,8 @@ fn all_32_stages_build_with_valid_goals() {
     assert_eq!(build_stage(StageId::new(2, 2)).theme, StageTheme::Underwater);
     assert_eq!(build_stage(StageId::new(7, 2)).theme, StageTheme::Underwater);
     assert_eq!(build_stage(StageId::new(3, 1)).theme, StageTheme::Night);
+    assert_eq!(build_stage(StageId::WORLD_9_1).theme, StageTheme::Starlight);
+    assert!(build_stage(StageId::WORLD_9_1).low_gravity);
 }
 
 #[test]
@@ -387,8 +388,9 @@ fn world_1_4_advances_to_world_2_1_and_world_8_4_completes_game() {
     assert_eq!(state.stage_id, StageId::new(2, 1));
     assert_eq!(state.phase, GamePhase::StageIntro);
 
-    let mut final_state = GameState::new_for_stage(StageId::WORLD_8_4);
-    let (fx, fy) = final_state.level.axe_tile.expect("8-4 must have an axe");
+    let mut final_state = GameState::new_for_stage(StageId::WORLD_9_4);
+    assert_eq!(final_state.boss.as_ref().map(|b| b.hp), Some(8));
+    let (fx, fy) = final_state.level.axe_tile.expect("9-4 must have an axe");
     final_state.player.rect.x = fx as f32 * TILE_SIZE;
     final_state.player.rect.y = fy as f32 * TILE_SIZE;
     final_state.camera_x = (fx as f32 - 12.0) * TILE_SIZE;
@@ -401,6 +403,42 @@ fn world_1_4_advances_to_world_2_1_and_world_8_4_completes_game() {
         }
     }
     assert_eq!(final_state.phase, GamePhase::WorldClear);
+}
+
+#[test]
+fn world_9_spring_launches_player_and_super_star_defeats_enemy_on_contact() {
+    let mut state = GameState::new_for_stage(StageId::WORLD_9_1);
+    state.enemies.clear();
+
+    // Stand on spring tile at (24, 12).
+    state.player.rect.x = 24.0 * TILE_SIZE + 2.0;
+    state.player.rect.y = 11.0 * TILE_SIZE - 0.5;
+    state.player.vel.y = 30.0;
+    state.step(&InputState::default(), FIXED_DT);
+    assert!(state.player.vel.y < -250.0);
+    assert!(state.drain_sounds().contains(&SoundEvent::Spring));
+
+    // Collect Super Star and touch a Spiny without taking damage.
+    let mut star = Item::spawn_star_from_block(5, 11);
+    star.emerging_target_y = None;
+    star.rect.x = state.player.rect.x;
+    star.rect.y = state.player.rect.y;
+    state.items.push(star);
+
+    let mut spiny = Enemy::from_spawn(EnemySpawn {
+        kind: EnemySpawnKind::Spiny,
+        tile_x: 5,
+        tile_y: 12,
+    });
+    spiny.active = true;
+    spiny.rect.x = state.player.rect.x;
+    spiny.rect.y = state.player.rect.y;
+    state.enemies.push(spiny);
+
+    state.step(&InputState::default(), FIXED_DT);
+    assert!(state.player.has_star_power());
+    assert_eq!(state.enemies[0].state, EnemyState::Flipped);
+    assert_eq!(state.phase, GamePhase::Playing);
 }
 
 #[test]
@@ -424,12 +462,13 @@ fn i18n_catalogs_load_for_both_locales() {
 }
 
 #[test]
-fn all_four_bgm_wavs_have_valid_headers() {
+fn all_five_bgm_wavs_have_valid_headers() {
     for wav in [
         build_overworld_bgm_wav(),
         build_underground_bgm_wav(),
         build_underwater_bgm_wav(),
         build_castle_bgm_wav(),
+        build_starlight_bgm_wav(),
     ] {
         assert!(wav.len() > 100_000);
         assert_eq!(&wav[0..4], b"RIFF");

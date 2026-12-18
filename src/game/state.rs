@@ -80,7 +80,9 @@ impl GameState {
             .copied()
             .map(Enemy::from_spawn)
             .collect();
-        let boss = level.boss_spawn.map(Bowser::new);
+        let boss = level
+            .boss_spawn
+            .map(|pos| Bowser::new_for_world(pos, stage_id.world));
         let flag_y = (level.flagpole_top_y as f32 + 0.5) * TILE_SIZE;
 
         Self {
@@ -145,7 +147,10 @@ impl GameState {
         self.enemy_projectiles.clear();
         self.items.clear();
         self.fireballs.clear();
-        self.boss = self.level.boss_spawn.map(Bowser::new);
+        self.boss = self
+            .level
+            .boss_spawn
+            .map(|pos| Bowser::new_for_world(pos, stage_id.world));
         self.boss_flames.clear();
         self.bridge_collapse_timer = 0.0;
         self.camera_x = 0.0;
@@ -255,9 +260,14 @@ impl GameState {
         self.level.update_effects(dt);
 
         let underwater = self.level.theme.is_underwater();
+        let low_gravity = self.level.low_gravity;
+        let on_ice = self.is_standing_on_tile(TileKind::Ice);
         let prev_bottom = self.player.rect.bottom();
         self.player.update_timers(dt);
-        if self.player.apply_input(input, underwater, dt) {
+        if self
+            .player
+            .apply_input(input, underwater, low_gravity, on_ice, dt)
+        {
             self.sound_events.push(SoundEvent::Jump);
         }
 
@@ -291,6 +301,12 @@ impl GameState {
         }
 
         self.resolve_moving_platform_landing(prev_bottom);
+
+        if self.player.on_ground && self.is_standing_on_tile(TileKind::Spring) {
+            self.player.vel.y = if self.level.low_gravity { -310.0 } else { -390.0 };
+            self.player.on_ground = false;
+            self.sound_events.push(SoundEvent::Spring);
+        }
 
         if let Some((tx, ty)) = moved.hit_ceiling_tile {
             self.handle_block_hit(tx, ty);
@@ -435,6 +451,21 @@ impl GameState {
                 if self.level.get_tile(tx, ty) == TileKind::Lava {
                     return true;
                 }
+            }
+        }
+        false
+    }
+
+    fn is_standing_on_tile(&self, kind: TileKind) -> bool {
+        if !self.player.on_ground {
+            return false;
+        }
+        let left = (self.player.rect.left() / TILE_SIZE).floor() as i32;
+        let right = ((self.player.rect.right() - 0.01) / TILE_SIZE).floor() as i32;
+        let below_ty = ((self.player.rect.bottom() + 1.0) / TILE_SIZE).floor() as i32;
+        for tx in left..=right {
+            if self.level.get_tile(tx, below_ty) == kind {
+                return true;
             }
         }
         false
@@ -650,6 +681,11 @@ impl GameState {
                 self.sound_events.push(SoundEvent::PowerUpAppear);
                 self.hit_entities_above_block(tx, ty);
             }
+            BlockHitOutcome::SpawnStar => {
+                self.items.push(Item::spawn_star_from_block(tx, ty));
+                self.sound_events.push(SoundEvent::PowerUpAppear);
+                self.hit_entities_above_block(tx, ty);
+            }
         }
     }
 
@@ -815,6 +851,9 @@ impl GameState {
                 ItemKind::FireFlower => {
                     self.player.grow_to_fire();
                 }
+                ItemKind::SuperStar => {
+                    self.player.activate_star_power();
+                }
             }
             self.score += 1000;
             self.level
@@ -878,6 +917,15 @@ impl GameState {
             }
             let enemy_rect = self.enemies[idx].rect;
             if !player_rect.intersects(&enemy_rect) {
+                continue;
+            }
+
+            if self.player.has_star_power() {
+                self.enemies[idx].flip_kill(self.player.facing);
+                self.score += 200;
+                self.level
+                    .add_floating_score(Vec2f::new(enemy_rect.x, enemy_rect.y - 6.0), "200");
+                self.sound_events.push(SoundEvent::Kick);
                 continue;
             }
 

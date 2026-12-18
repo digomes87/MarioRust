@@ -7,6 +7,7 @@ pub enum TileKind {
     Brick,
     QuestionCoin,
     QuestionPowerUp,
+    QuestionStar,
     QuestionMultiCoin(u8),
     UsedBlock,
     HardBlock,
@@ -26,6 +27,8 @@ pub enum TileKind {
     Axe,
     Cannon,
     Coral,
+    Spring,
+    Ice,
 }
 
 impl TileKind {
@@ -228,12 +231,14 @@ pub enum BlockHitOutcome {
     Broken,
     SpawnCoin,
     SpawnPowerUp,
+    SpawnStar,
 }
 
 #[derive(Debug, Clone)]
 pub struct Level {
     pub stage_id: StageId,
     pub theme: StageTheme,
+    pub low_gravity: bool,
     pub width: usize,
     pub height: usize,
     pub tiles: Vec<TileKind>,
@@ -265,6 +270,7 @@ impl Level {
         Self {
             stage_id,
             theme,
+            low_gravity: false,
             width,
             height,
             tiles: vec![TileKind::Empty; width * height],
@@ -352,6 +358,11 @@ impl Level {
                 self.set_tile(tx, ty, TileKind::UsedBlock);
                 self.trigger_bump(tx, ty);
                 BlockHitOutcome::SpawnPowerUp
+            }
+            TileKind::QuestionStar => {
+                self.set_tile(tx, ty, TileKind::UsedBlock);
+                self.trigger_bump(tx, ty);
+                BlockHitOutcome::SpawnStar
             }
             TileKind::QuestionMultiCoin(remaining) => {
                 let next = if remaining <= 1 {

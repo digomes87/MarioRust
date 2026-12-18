@@ -19,6 +19,7 @@ pub mod world_5;
 pub mod world_6;
 pub mod world_7;
 pub mod world_8;
+pub mod world_9;
 
 use crate::game::level::Level;
 use crate::game::types::StageId;
@@ -36,6 +37,7 @@ pub fn build_stage(stage_id: StageId) -> Level {
         (6, s) => world_6::build_world_6(s),
         (7, s) => world_7::build_world_7(s),
         (8, s) => world_8::build_world_8(s),
+        (9, s) => world_9::build_world_9(s),
         _ => world_1_1::build_world_1_1(),
     }
 }

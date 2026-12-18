@@ -16,10 +16,14 @@ pub struct SoundBank {
 impl SoundBank {
     pub async fn load() -> Self {
         let mut sounds = HashMap::new();
-        let definitions: [(SoundEvent, Vec<u8>); 15] = [
+        let definitions: [(SoundEvent, Vec<u8>); 16] = [
             (
                 SoundEvent::Jump,
                 build_sweep_wav(260.0, 620.0, 0.14, 0.22),
+            ),
+            (
+                SoundEvent::Spring,
+                build_sweep_wav(180.0, 960.0, 0.22, 0.25),
             ),
             (
                 SoundEvent::Coin,
@@ -121,6 +125,7 @@ impl SoundBank {
             (BgmTrack::Underground, build_underground_bgm_wav()),
             (BgmTrack::Underwater, build_underwater_bgm_wav()),
             (BgmTrack::Castle, build_castle_bgm_wav()),
+            (BgmTrack::Starlight, build_starlight_bgm_wav()),
         ];
         for (track, bytes) in tracks {
             if let Ok(sound) = load_sound_from_bytes(&bytes).await {
@@ -676,6 +681,125 @@ pub fn build_castle_bgm_wav() -> Vec<u8> {
         }));
         bass.extend_from_slice(b);
     }
+
+    synthesize_events(&lead, &harm, &bass, BEAT_SEC)
+}
+
+pub fn build_starlight_bgm_wav() -> Vec<u8> {
+    // Original cosmic Lydian 8-bit chiptune theme for World 9: Starlight Realm.
+    const BEAT_SEC: f32 = 0.125;
+    let lead = [
+        note(72, 2.0),
+        staccato(76, 1.0),
+        staccato(79, 1.0),
+        note(83, 2.0),
+        note(78, 2.0),
+        note(79, 3.0),
+        staccato(76, 1.0),
+        note(74, 4.0),
+        note(72, 2.0),
+        staccato(76, 1.0),
+        staccato(79, 1.0),
+        note(84, 2.0),
+        note(83, 2.0),
+        note(79, 3.0),
+        staccato(78, 1.0),
+        note(79, 4.0),
+        note(81, 2.0),
+        staccato(79, 1.0),
+        staccato(78, 1.0),
+        note(79, 2.0),
+        note(76, 2.0),
+        note(74, 2.0),
+        staccato(76, 1.0),
+        staccato(78, 1.0),
+        note(79, 4.0),
+        note(83, 2.0),
+        staccato(81, 1.0),
+        staccato(79, 1.0),
+        note(78, 2.0),
+        note(74, 2.0),
+        note(72, 6.0),
+        rest(2.0),
+    ];
+    let harm = [
+        staccato(60, 1.0),
+        staccato(64, 1.0),
+        staccato(67, 1.0),
+        staccato(71, 1.0),
+        staccato(66, 1.0),
+        staccato(69, 1.0),
+        staccato(71, 1.0),
+        staccato(66, 1.0),
+        staccato(67, 1.0),
+        staccato(71, 1.0),
+        staccato(74, 1.0),
+        staccato(71, 1.0),
+        staccato(62, 1.0),
+        staccato(66, 1.0),
+        staccato(69, 1.0),
+        staccato(66, 1.0),
+        staccato(60, 1.0),
+        staccato(64, 1.0),
+        staccato(67, 1.0),
+        staccato(72, 1.0),
+        staccato(67, 1.0),
+        staccato(71, 1.0),
+        staccato(74, 1.0),
+        staccato(71, 1.0),
+        staccato(67, 1.0),
+        staccato(71, 1.0),
+        staccato(74, 1.0),
+        staccato(71, 1.0),
+        staccato(67, 1.0),
+        staccato(71, 1.0),
+        staccato(74, 1.0),
+        staccato(71, 1.0),
+        staccato(69, 1.0),
+        staccato(72, 1.0),
+        staccato(76, 1.0),
+        staccato(72, 1.0),
+        staccato(67, 1.0),
+        staccato(71, 1.0),
+        staccato(74, 1.0),
+        staccato(71, 1.0),
+        staccato(62, 1.0),
+        staccato(66, 1.0),
+        staccato(69, 1.0),
+        staccato(74, 1.0),
+        staccato(67, 1.0),
+        staccato(71, 1.0),
+        staccato(74, 1.0),
+        staccato(71, 1.0),
+        staccato(64, 1.0),
+        staccato(67, 1.0),
+        staccato(71, 1.0),
+        staccato(76, 1.0),
+        staccato(62, 1.0),
+        staccato(66, 1.0),
+        staccato(69, 1.0),
+        staccato(66, 1.0),
+        note(60, 6.0),
+        rest(2.0),
+    ];
+    let bass = [
+        note(48, 4.0),
+        note(50, 4.0),
+        note(55, 4.0),
+        note(50, 4.0),
+        note(48, 4.0),
+        note(55, 4.0),
+        note(55, 4.0),
+        note(50, 4.0),
+        note(45, 4.0),
+        note(48, 4.0),
+        note(50, 4.0),
+        note(55, 4.0),
+        note(52, 4.0),
+        note(50, 4.0),
+        note(48, 6.0),
+        rest(2.0),
+    ];
 
     synthesize_events(&lead, &harm, &bass, BEAT_SEC)
 }
