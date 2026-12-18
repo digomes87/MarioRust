@@ -89,15 +89,17 @@
 
   <script src="mq_js_bundle.js"></script>
   <script>
-    const canvas = document.getElementById("glcanvas");
-    window.addEventListener("keydown", (event) => {
-      if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.code)) {
-        event.preventDefault();
-      }
-    }, { passive: false });
-    canvas.addEventListener("click", () => canvas.focus());
-    load("play-mario.wasm");
-    canvas.focus();
+    (() => {
+      const gameCanvas = document.getElementById("glcanvas");
+      window.addEventListener("keydown", (event) => {
+        if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.code)) {
+          event.preventDefault();
+        }
+      }, { passive: false });
+      gameCanvas.addEventListener("click", () => gameCanvas.focus());
+      load("play-mario.wasm");
+      gameCanvas.focus();
+    })();
   </script>
 </body>
 </html>
