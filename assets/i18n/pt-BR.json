@@ -1,0 +1,22 @@
+{
+  "window_title": "PlayMario - Mundos 1 a 9",
+  "hud_mario": "MARIO",
+  "hud_world": "MUNDO",
+  "hud_time": "TEMPO",
+  "hud_lives": "VIDAS",
+  "title_heading": "SUPER MARIO BROS",
+  "title_stage_select": "ESCOLHER FASE (CIMA/BAIXO: MUNDO  ESQ/DIR: FASE)",
+  "title_prompt": "PRESSIONE ENTER OU ESPACO PARA COMECAR",
+  "controls_hint": "SETAS/WASD: MOVER  SHIFT/X/F: CORRER/FOGO  ESPACO/Z: PULAR  M: MUDO  L: IDIOMA",
+  "game_over_heading": "FIM DE JOGO",
+  "game_over_prompt": "PRESSIONE ENTER OU ESPACO PARA TENTAR DE NOVO",
+  "stage_clear_heading": "FASE CONCLUIDA!",
+  "stage_clear_subtitle": "PREPARE-SE PARA A PROXIMA FASE!",
+  "stage_clear_score": "PONTUACAO",
+  "stage_clear_prompt": "PRESSIONE ENTER OU ESPACO PARA CONTINUAR",
+  "castle_clear_heading": "OBRIGADO MARIO!",
+  "castle_clear_subtitle": "MAS A PRINCESA ESTA EM OUTRO CASTELO!",
+  "world_clear_heading": "TODOS OS 9 MUNDOS CONCLUIDOS!",
+  "world_clear_subtitle": "OBRIGADO MARIO! A PRINCESA FOI SALVA!",
+  "world_clear_prompt": "PRESSIONE ENTER OU ESPACO PARA JOGAR DE NOVO"
+}
