@@ -4,7 +4,7 @@ use macroquad::audio::{PlaySoundParams, Sound, load_sound_from_bytes, play_sound
 
 use crate::game::types::{BgmTrack, SoundEvent};
 
-const SAMPLE_RATE: u32 = 22_050;
+const SAMPLE_RATE: u32 = 44_100;
 
 pub struct SoundBank {
     sounds: HashMap<SoundEvent, Sound>,
@@ -59,10 +59,7 @@ impl SoundBank {
                 SoundEvent::Fireball,
                 build_sweep_wav(880.0, 260.0, 0.08, 0.22),
             ),
-            (
-                SoundEvent::BowserFire,
-                build_noise_wav(0.24, 0.24),
-            ),
+            (SoundEvent::BowserFire, build_noise_wav(0.24, 0.24)),
             (
                 SoundEvent::BridgeCollapse,
                 build_sweep_wav(220.0, 70.0, 0.32, 0.26),
@@ -194,175 +191,511 @@ enum WaveShape {
     Triangle,
 }
 
+#[derive(Clone, Copy)]
+struct NoteEvent {
+    midi: u8,
+    beats: f32,
+    gate: f32,
+}
+
+const fn note(midi: u8, beats: f32) -> NoteEvent {
+    NoteEvent {
+        midi,
+        beats,
+        gate: 0.80,
+    }
+}
+
+const fn staccato(midi: u8, beats: f32) -> NoteEvent {
+    NoteEvent {
+        midi,
+        beats,
+        gate: 0.55,
+    }
+}
+
+const fn rest(beats: f32) -> NoteEvent {
+    NoteEvent {
+        midi: 0,
+        beats,
+        gate: 0.0,
+    }
+}
+
 fn midi_to_hz(midi: u8) -> f32 {
     440.0 * 2.0_f32.powf((midi as f32 - 69.0) / 12.0)
 }
 
 pub fn build_overworld_bgm_wav() -> Vec<u8> {
-    const STEP_SECONDS: f32 = 0.145;
-    const INTRO_LEAD: &[u8] = &[76, 76, 0, 76, 0, 72, 76, 0, 79, 0, 0, 0, 67, 0, 0, 0];
-    const INTRO_HARM: &[u8] = &[64, 64, 0, 64, 0, 60, 64, 0, 67, 0, 0, 0, 55, 0, 0, 0];
-    const INTRO_BASS: &[u8] = &[50, 50, 0, 50, 0, 50, 50, 0, 55, 0, 0, 0, 43, 0, 0, 0];
+    // 1 beat = 1 eighth-note at ~200 BPM (quarter = 0.60s, eighth = 0.15s).
+    const BEAT_SEC: f32 = 0.15;
+    const T: f32 = 4.0 / 3.0; // Triplet duration (3 notes over 4 eighths).
 
-    const PART_A_LEAD: &[u8] = &[
-        72, 0, 0, 67, 0, 0, 64, 0, 0, 69, 0, 71, 0, 70, 69, 0,
-        67, 76, 79, 81, 0, 77, 79, 0, 76, 0, 72, 74, 71, 0, 0, 0,
+    let intro_lead = [
+        staccato(76, 1.0),
+        staccato(76, 2.0),
+        staccato(76, 2.0),
+        staccato(72, 1.0),
+        note(76, 2.0),
+        note(79, 4.0),
+        note(67, 4.0),
     ];
-    const PART_A_HARM: &[u8] = &[
-        64, 0, 0, 60, 0, 0, 55, 0, 0, 60, 0, 62, 0, 61, 60, 0,
-        60, 67, 72, 72, 0, 69, 71, 0, 67, 0, 64, 65, 62, 0, 0, 0,
+    let intro_harm = [
+        staccato(64, 1.0),
+        staccato(64, 2.0),
+        staccato(64, 2.0),
+        staccato(60, 1.0),
+        note(64, 2.0),
+        note(67, 4.0),
+        note(55, 4.0),
     ];
-    const PART_A_BASS: &[u8] = &[
-        55, 0, 0, 52, 0, 0, 48, 0, 0, 53, 0, 55, 0, 54, 53, 0,
-        52, 60, 64, 65, 0, 62, 64, 0, 60, 0, 57, 59, 55, 0, 0, 0,
+    let intro_bass = [
+        staccato(50, 1.0),
+        staccato(50, 2.0),
+        staccato(50, 2.0),
+        staccato(50, 1.0),
+        note(50, 2.0),
+        note(55, 4.0),
+        note(43, 4.0),
     ];
 
-    const PART_B1_LEAD: &[u8] = &[
-        0, 0, 79, 78, 77, 75, 0, 76, 0, 68, 69, 72, 0, 69, 72, 74,
-        0, 0, 79, 78, 77, 75, 0, 76, 0, 84, 0, 84, 84, 0, 0, 0,
+    let part_a_lead = [
+        note(72, 3.0),
+        note(67, 3.0),
+        note(64, 3.0),
+        note(69, 2.0),
+        note(71, 2.0),
+        staccato(70, 1.0),
+        note(69, 2.0),
+        note(67, T),
+        note(76, T),
+        note(79, T),
+        note(81, 2.0),
+        staccato(77, 1.0),
+        note(79, 2.0),
+        note(76, 2.0),
+        staccato(72, 1.0),
+        staccato(74, 1.0),
+        note(71, 3.0),
     ];
-    const PART_B1_HARM: &[u8] = &[
-        0, 0, 72, 71, 69, 67, 0, 67, 0, 60, 64, 67, 0, 64, 67, 69,
-        0, 0, 72, 71, 69, 67, 0, 67, 0, 76, 0, 76, 76, 0, 0, 0,
+    let part_a_harm = [
+        note(64, 3.0),
+        note(60, 3.0),
+        note(55, 3.0),
+        note(60, 2.0),
+        note(62, 2.0),
+        staccato(61, 1.0),
+        note(60, 2.0),
+        note(60, T),
+        note(67, T),
+        note(72, T),
+        note(72, 2.0),
+        staccato(69, 1.0),
+        note(71, 2.0),
+        note(67, 2.0),
+        staccato(64, 1.0),
+        staccato(65, 1.0),
+        note(62, 3.0),
     ];
-    const PART_B1_BASS: &[u8] = &[
-        48, 0, 0, 55, 0, 0, 60, 0, 53, 0, 0, 60, 60, 0, 53, 0,
-        48, 0, 0, 55, 0, 0, 60, 0, 55, 0, 0, 67, 0, 0, 55, 0,
+    let part_a_bass = [
+        note(55, 3.0),
+        note(52, 3.0),
+        note(48, 3.0),
+        note(53, 2.0),
+        note(55, 2.0),
+        staccato(54, 1.0),
+        note(53, 2.0),
+        note(52, T),
+        note(60, T),
+        note(64, T),
+        note(65, 2.0),
+        staccato(62, 1.0),
+        note(64, 2.0),
+        note(60, 2.0),
+        staccato(57, 1.0),
+        staccato(59, 1.0),
+        note(55, 3.0),
     ];
 
-    const PART_B2_LEAD: &[u8] = &[
-        0, 0, 79, 78, 77, 75, 0, 76, 0, 68, 69, 72, 0, 69, 72, 74,
-        0, 0, 75, 0, 0, 74, 0, 0, 72, 0, 0, 0, 0, 0, 0, 0,
+    let part_b1_lead = [
+        rest(2.0),
+        staccato(79, 1.0),
+        staccato(78, 1.0),
+        staccato(77, 1.0),
+        note(75, 2.0),
+        note(76, 2.0),
+        staccato(68, 1.0),
+        staccato(69, 1.0),
+        note(72, 2.0),
+        staccato(69, 1.0),
+        staccato(72, 1.0),
+        staccato(74, 1.0),
+        rest(2.0),
+        staccato(79, 1.0),
+        staccato(78, 1.0),
+        staccato(77, 1.0),
+        note(75, 2.0),
+        note(76, 2.0),
+        note(84, 2.0),
+        staccato(84, 1.0),
+        note(84, 4.0),
     ];
-    const PART_B2_HARM: &[u8] = &[
-        0, 0, 72, 71, 69, 67, 0, 67, 0, 60, 64, 67, 0, 64, 67, 69,
-        0, 0, 67, 0, 0, 65, 0, 0, 64, 0, 0, 0, 0, 0, 0, 0,
+    let part_b1_harm = [
+        rest(2.0),
+        staccato(72, 1.0),
+        staccato(71, 1.0),
+        staccato(69, 1.0),
+        note(67, 2.0),
+        note(67, 2.0),
+        staccato(60, 1.0),
+        staccato(64, 1.0),
+        note(67, 2.0),
+        staccato(64, 1.0),
+        staccato(67, 1.0),
+        staccato(69, 1.0),
+        rest(2.0),
+        staccato(72, 1.0),
+        staccato(71, 1.0),
+        staccato(69, 1.0),
+        note(67, 2.0),
+        note(67, 2.0),
+        note(76, 2.0),
+        staccato(76, 1.0),
+        note(76, 4.0),
     ];
-    const PART_B2_BASS: &[u8] = &[
-        48, 0, 0, 55, 0, 0, 60, 0, 53, 0, 0, 60, 60, 0, 53, 0,
-        56, 0, 0, 58, 0, 0, 60, 0, 48, 0, 55, 0, 48, 0, 0, 0,
+    let part_b1_bass = [
+        note(48, 3.0),
+        note(55, 3.0),
+        note(60, 2.0),
+        note(53, 3.0),
+        note(60, 2.0),
+        note(53, 3.0),
+        note(48, 3.0),
+        note(55, 3.0),
+        note(60, 2.0),
+        note(55, 3.0),
+        note(67, 3.0),
+        note(55, 2.0),
+    ];
+
+    let part_b2_lead = [
+        rest(2.0),
+        staccato(79, 1.0),
+        staccato(78, 1.0),
+        staccato(77, 1.0),
+        note(75, 2.0),
+        note(76, 2.0),
+        staccato(68, 1.0),
+        staccato(69, 1.0),
+        note(72, 2.0),
+        staccato(69, 1.0),
+        staccato(72, 1.0),
+        staccato(74, 1.0),
+        rest(2.0),
+        note(75, 3.0),
+        note(74, 3.0),
+        note(72, 4.0),
+        rest(4.0),
+    ];
+    let part_b2_harm = [
+        rest(2.0),
+        staccato(72, 1.0),
+        staccato(71, 1.0),
+        staccato(69, 1.0),
+        note(67, 2.0),
+        note(67, 2.0),
+        staccato(60, 1.0),
+        staccato(64, 1.0),
+        note(67, 2.0),
+        staccato(64, 1.0),
+        staccato(67, 1.0),
+        staccato(69, 1.0),
+        rest(2.0),
+        note(67, 3.0),
+        note(65, 3.0),
+        note(64, 4.0),
+        rest(4.0),
+    ];
+    let part_b2_bass = [
+        note(48, 3.0),
+        note(55, 3.0),
+        note(60, 2.0),
+        note(53, 3.0),
+        note(60, 2.0),
+        note(53, 3.0),
+        note(56, 3.0),
+        note(58, 3.0),
+        note(60, 2.0),
+        note(48, 2.0),
+        note(55, 2.0),
+        note(48, 4.0),
     ];
 
     let mut lead = Vec::new();
     let mut harm = Vec::new();
     let mut bass = Vec::new();
 
-    for &(l, h, b) in &[
-        (INTRO_LEAD, INTRO_HARM, INTRO_BASS),
-        (PART_A_LEAD, PART_A_HARM, PART_A_BASS),
-        (PART_A_LEAD, PART_A_HARM, PART_A_BASS),
-        (PART_B1_LEAD, PART_B1_HARM, PART_B1_BASS),
-        (PART_B2_LEAD, PART_B2_HARM, PART_B2_BASS),
+    for (l, h, b) in [
+        (&intro_lead[..], &intro_harm[..], &intro_bass[..]),
+        (&part_a_lead[..], &part_a_harm[..], &part_a_bass[..]),
+        (&part_a_lead[..], &part_a_harm[..], &part_a_bass[..]),
+        (&part_b1_lead[..], &part_b1_harm[..], &part_b1_bass[..]),
+        (&part_b2_lead[..], &part_b2_harm[..], &part_b2_bass[..]),
     ] {
         lead.extend_from_slice(l);
         harm.extend_from_slice(h);
         bass.extend_from_slice(b);
     }
 
-    synthesize_three_channel(&lead, &harm, &bass, STEP_SECONDS)
+    synthesize_events(&lead, &harm, &bass, BEAT_SEC)
 }
 
 pub fn build_underground_bgm_wav() -> Vec<u8> {
-    const STEP_SECONDS: f32 = 0.145;
-    // Classic underground bass riff in C minor / F minor.
-    const RIFF_C: &[u8] = &[48, 60, 45, 57, 46, 58, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-    const RIFF_F: &[u8] = &[53, 65, 50, 62, 51, 63, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-    const TURNAROUND: &[u8] = &[
-        51, 50, 49, 48, 0, 51, 0, 50, 0, 44, 0, 43, 0, 49, 0, 0,
-        48, 54, 53, 52, 58, 57, 56, 51, 47, 46, 45, 44, 0, 0, 0, 0,
+    const BEAT_SEC: f32 = 0.15;
+    let riff_c = [
+        staccato(48, 1.0),
+        staccato(60, 1.0),
+        staccato(45, 1.0),
+        staccato(57, 1.0),
+        staccato(46, 1.0),
+        note(58, 2.0),
+        rest(9.0),
+    ];
+    let riff_f = [
+        staccato(53, 1.0),
+        staccato(65, 1.0),
+        staccato(50, 1.0),
+        staccato(62, 1.0),
+        staccato(51, 1.0),
+        note(63, 2.0),
+        rest(9.0),
+    ];
+    let turnaround = [
+        staccato(51, 1.0),
+        staccato(50, 1.0),
+        staccato(49, 1.0),
+        note(48, 2.0),
+        note(51, 2.0),
+        note(50, 2.0),
+        note(44, 2.0),
+        note(43, 2.0),
+        note(49, 3.0),
+        staccato(48, 1.0),
+        staccato(54, 1.0),
+        staccato(53, 1.0),
+        staccato(52, 1.0),
+        staccato(58, 1.0),
+        staccato(57, 1.0),
+        staccato(56, 1.0),
+        staccato(51, 1.0),
+        staccato(47, 1.0),
+        staccato(46, 1.0),
+        staccato(45, 1.0),
+        note(44, 2.0),
+        rest(3.0),
     ];
 
     let mut lead = Vec::new();
     let mut bass = Vec::new();
-    for phrase in [RIFF_C, RIFF_C, RIFF_F, RIFF_F, TURNAROUND] {
-        lead.extend(phrase.iter().map(|&n| if n == 0 { 0 } else { n + 12 }));
+    for phrase in [&riff_c[..], &riff_c[..], &riff_f[..], &riff_f[..], &turnaround[..]] {
         bass.extend_from_slice(phrase);
+        lead.extend(phrase.iter().map(|ev| NoteEvent {
+            midi: if ev.midi == 0 { 0 } else { ev.midi + 12 },
+            beats: ev.beats,
+            gate: ev.gate,
+        }));
     }
-    let harm = vec![0; lead.len()];
-    synthesize_three_channel(&lead, &harm, &bass, STEP_SECONDS)
+
+    synthesize_events(&lead, &[], &bass, BEAT_SEC)
 }
 
 pub fn build_underwater_bgm_wav() -> Vec<u8> {
-    const STEP_SECONDS: f32 = 0.21;
-    // Classic 3/4 waltz underwater melody.
-    const LEAD: &[u8] = &[
-        62, 64, 66, 67, 69, 70,
-        71, 71, 71, 71, 0, 67,
-        76, 0, 75, 76, 0, 72,
-        74, 0, 71, 72, 0, 0,
-        74, 0, 73, 74, 0, 71,
-        72, 0, 69, 71, 0, 67,
-        69, 71, 72, 74, 76, 74,
-        72, 0, 0, 0, 0, 0,
+    // Classic 3/4 waltz (~145 BPM quarter = 0.41s, eighth = 0.205s).
+    const BEAT_SEC: f32 = 0.205;
+    let lead = [
+        note(62, 1.0),
+        note(64, 1.0),
+        note(66, 1.0),
+        note(67, 1.0),
+        note(69, 1.0),
+        note(70, 1.0),
+        note(71, 2.0),
+        note(71, 2.0),
+        note(71, 1.0),
+        note(67, 1.0),
+        note(76, 2.0),
+        note(75, 1.0),
+        note(76, 2.0),
+        note(72, 1.0),
+        note(74, 2.0),
+        note(71, 1.0),
+        note(72, 3.0),
+        note(74, 2.0),
+        note(73, 1.0),
+        note(74, 2.0),
+        note(71, 1.0),
+        note(72, 2.0),
+        note(69, 1.0),
+        note(71, 2.0),
+        note(67, 1.0),
+        note(69, 1.0),
+        note(71, 1.0),
+        note(72, 1.0),
+        note(74, 1.0),
+        note(76, 1.0),
+        note(74, 1.0),
+        note(72, 5.0),
+        rest(1.0),
     ];
-    const HARM: &[u8] = &[
-        55, 0, 59, 62, 0, 59,
-        67, 0, 62, 67, 0, 62,
-        67, 0, 64, 67, 0, 64,
-        65, 0, 62, 64, 0, 60,
-        65, 0, 62, 65, 0, 62,
-        64, 0, 60, 62, 0, 59,
-        60, 0, 64, 65, 0, 62,
-        64, 0, 60, 64, 0, 0,
+    let harm = [
+        note(55, 2.0),
+        note(59, 1.0),
+        note(62, 2.0),
+        note(59, 1.0),
+        note(67, 2.0),
+        note(62, 1.0),
+        note(67, 2.0),
+        note(62, 1.0),
+        note(67, 2.0),
+        note(64, 1.0),
+        note(67, 2.0),
+        note(64, 1.0),
+        note(65, 2.0),
+        note(62, 1.0),
+        note(64, 2.0),
+        note(60, 1.0),
+        note(65, 2.0),
+        note(62, 1.0),
+        note(65, 2.0),
+        note(62, 1.0),
+        note(64, 2.0),
+        note(60, 1.0),
+        note(62, 2.0),
+        note(59, 1.0),
+        note(60, 2.0),
+        note(64, 1.0),
+        note(65, 2.0),
+        note(62, 1.0),
+        note(64, 4.0),
+        rest(2.0),
     ];
-    const BASS: &[u8] = &[
-        43, 0, 0, 50, 0, 0,
-        43, 0, 0, 50, 0, 0,
-        48, 0, 0, 55, 0, 0,
-        47, 0, 0, 48, 0, 0,
-        50, 0, 0, 43, 0, 0,
-        48, 0, 0, 43, 0, 0,
-        45, 0, 0, 47, 0, 0,
-        48, 0, 0, 48, 0, 0,
+    let bass = [
+        note(43, 3.0),
+        note(50, 3.0),
+        note(43, 3.0),
+        note(50, 3.0),
+        note(48, 3.0),
+        note(55, 3.0),
+        note(47, 3.0),
+        note(48, 3.0),
+        note(50, 3.0),
+        note(43, 3.0),
+        note(48, 3.0),
+        note(43, 3.0),
+        note(45, 3.0),
+        note(47, 3.0),
+        note(48, 6.0),
     ];
 
-    synthesize_three_channel(LEAD, HARM, BASS, STEP_SECONDS)
+    synthesize_events(&lead, &harm, &bass, BEAT_SEC)
 }
 
 pub fn build_castle_bgm_wav() -> Vec<u8> {
-    const STEP_SECONDS: f32 = 0.115;
-    // Classic tense castle arpeggio loop.
-    const PATTERN_A: &[u8] = &[
-        62, 61, 62, 57, 62, 61, 62, 57,
-        62, 61, 62, 58, 62, 61, 62, 58,
+    // Fast tense castle ostinato (~135 BPM sixteenths = 0.11s).
+    const BEAT_SEC: f32 = 0.11;
+    let pattern_a = [
+        staccato(62, 1.0),
+        staccato(61, 1.0),
+        staccato(62, 1.0),
+        staccato(57, 1.0),
+        staccato(62, 1.0),
+        staccato(61, 1.0),
+        staccato(62, 1.0),
+        staccato(57, 1.0),
+        staccato(62, 1.0),
+        staccato(61, 1.0),
+        staccato(62, 1.0),
+        staccato(58, 1.0),
+        staccato(62, 1.0),
+        staccato(61, 1.0),
+        staccato(62, 1.0),
+        staccato(58, 1.0),
     ];
-    const PATTERN_B: &[u8] = &[
-        64, 63, 64, 59, 64, 63, 64, 59,
-        65, 64, 65, 60, 65, 64, 65, 60,
+    let pattern_b = [
+        staccato(64, 1.0),
+        staccato(63, 1.0),
+        staccato(64, 1.0),
+        staccato(59, 1.0),
+        staccato(64, 1.0),
+        staccato(63, 1.0),
+        staccato(64, 1.0),
+        staccato(59, 1.0),
+        staccato(65, 1.0),
+        staccato(64, 1.0),
+        staccato(65, 1.0),
+        staccato(60, 1.0),
+        staccato(65, 1.0),
+        staccato(64, 1.0),
+        staccato(65, 1.0),
+        staccato(60, 1.0),
     ];
-    const BASS_A: &[u8] = &[
-        45, 0, 45, 0, 45, 0, 45, 0,
-        46, 0, 46, 0, 46, 0, 46, 0,
+    let bass_a = [
+        note(45, 2.0),
+        note(45, 2.0),
+        note(45, 2.0),
+        note(45, 2.0),
+        note(46, 2.0),
+        note(46, 2.0),
+        note(46, 2.0),
+        note(46, 2.0),
     ];
-    const BASS_B: &[u8] = &[
-        47, 0, 47, 0, 47, 0, 47, 0,
-        48, 0, 48, 0, 48, 0, 48, 0,
+    let bass_b = [
+        note(47, 2.0),
+        note(47, 2.0),
+        note(47, 2.0),
+        note(47, 2.0),
+        note(48, 2.0),
+        note(48, 2.0),
+        note(48, 2.0),
+        note(48, 2.0),
     ];
 
     let mut lead = Vec::new();
     let mut harm = Vec::new();
     let mut bass = Vec::new();
-    for &(l, b) in &[(PATTERN_A, BASS_A), (PATTERN_A, BASS_A), (PATTERN_B, BASS_B)] {
+    for (l, b) in [
+        (&pattern_a[..], &bass_a[..]),
+        (&pattern_a[..], &bass_a[..]),
+        (&pattern_b[..], &bass_b[..]),
+    ] {
         lead.extend_from_slice(l);
-        harm.extend(l.iter().map(|&n| if n == 0 { 0 } else { n - 5 }));
+        harm.extend(l.iter().map(|ev| NoteEvent {
+            midi: ev.midi.saturating_sub(5),
+            beats: ev.beats,
+            gate: ev.gate,
+        }));
         bass.extend_from_slice(b);
     }
 
-    synthesize_three_channel(&lead, &harm, &bass, STEP_SECONDS)
+    synthesize_events(&lead, &harm, &bass, BEAT_SEC)
 }
 
-fn synthesize_three_channel(
-    lead: &[u8],
-    harm: &[u8],
-    bass: &[u8],
-    step_seconds: f32,
+fn synthesize_events(
+    lead: &[NoteEvent],
+    harm: &[NoteEvent],
+    bass: &[NoteEvent],
+    beat_sec: f32,
 ) -> Vec<u8> {
-    let step_samples = (SAMPLE_RATE as f32 * step_seconds) as usize;
-    let mut mix = vec![0.0_f32; lead.len() * step_samples];
+    let total_beats = [lead, harm, bass]
+        .iter()
+        .map(|ch| ch.iter().map(|n| n.beats).sum::<f32>())
+        .fold(0.0_f32, f32::max);
+    let total_samples = (total_beats * beat_sec * SAMPLE_RATE as f32).ceil() as usize;
+    let mut mix = vec![0.0_f32; total_samples];
 
-    render_channel(&mut mix, lead, step_samples, WaveShape::Pulse25, 0.24, 0.78);
-    render_channel(&mut mix, harm, step_samples, WaveShape::Pulse50, 0.11, 0.72);
-    render_channel(&mut mix, bass, step_samples, WaveShape::Triangle, 0.22, 0.88);
+    render_event_channel(&mut mix, lead, beat_sec, WaveShape::Pulse25, 0.23);
+    render_event_channel(&mut mix, harm, beat_sec, WaveShape::Pulse50, 0.11);
+    render_event_channel(&mut mix, bass, beat_sec, WaveShape::Triangle, 0.22);
 
     let samples: Vec<i16> = mix
         .into_iter()
@@ -372,24 +705,32 @@ fn synthesize_three_channel(
     encode_pcm_wav(&samples)
 }
 
-fn render_channel(
+fn render_event_channel(
     mix: &mut [f32],
-    notes: &[u8],
-    step_samples: usize,
+    events: &[NoteEvent],
+    beat_sec: f32,
     shape: WaveShape,
     volume: f32,
-    gate: f32,
 ) {
     let mut phase = 0.0_f32;
-    let active_samples = (step_samples as f32 * gate) as usize;
+    let mut beat_cursor = 0.0_f32;
 
-    for (step_idx, &midi) in notes.iter().enumerate() {
-        if midi == 0 {
+    for ev in events {
+        let start_sample = (beat_cursor * beat_sec * SAMPLE_RATE as f32).round() as usize;
+        beat_cursor += ev.beats;
+        if ev.midi == 0 {
             continue;
         }
-        let freq = midi_to_hz(midi);
-        let base = step_idx * step_samples;
+        let end_sample = (beat_cursor * beat_sec * SAMPLE_RATE as f32).round() as usize;
+        let duration_samples = end_sample.saturating_sub(start_sample);
+        let active_samples = ((duration_samples as f32 * ev.gate) as usize).max(1);
+        let freq = midi_to_hz(ev.midi);
+
         for i in 0..active_samples {
+            let idx = start_sample + i;
+            if idx >= mix.len() {
+                break;
+            }
             phase = (phase + freq / SAMPLE_RATE as f32).fract();
             let raw = match shape {
                 WaveShape::Pulse25 => {
@@ -408,14 +749,14 @@ fn render_channel(
                 }
                 WaveShape::Triangle => 1.0 - 4.0 * (phase - 0.5).abs(),
             };
-            let t = i as f32 / active_samples.max(1) as f32;
-            let attack = (i as f32 / 80.0).min(1.0);
-            let release = if t > 0.85 {
-                (1.0 - t) / 0.15
+            let t = i as f32 / active_samples as f32;
+            let attack = (i as f32 / 140.0).min(1.0);
+            let release = if t > 0.88 {
+                (1.0 - t) / 0.12
             } else {
                 1.0
             };
-            mix[base + i] += raw * volume * attack * release;
+            mix[idx] += raw * volume * attack * release;
         }
     }
 }
