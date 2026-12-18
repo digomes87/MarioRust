@@ -431,9 +431,10 @@ fn all_four_bgm_wavs_have_valid_headers() {
         build_underwater_bgm_wav(),
         build_castle_bgm_wav(),
     ] {
-        assert!(wav.len() > 50_000);
+        assert!(wav.len() > 100_000);
         assert_eq!(&wav[0..4], b"RIFF");
         assert_eq!(&wav[8..12], b"WAVE");
+        assert_eq!(u32::from_le_bytes(wav[24..28].try_into().unwrap()), 44_100);
         assert_eq!(&wav[36..40], b"data");
     }
 }
