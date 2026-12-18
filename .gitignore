@@ -1,4 +1,5 @@
 /target
+web/*.wasm
 Cargo.lock
 .DS_Store
 AGENTS.md
