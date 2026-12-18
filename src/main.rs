@@ -27,6 +27,7 @@ async fn main() {
     let mut catalog = TextCatalog::load(locale);
     let mut state = GameState::new();
     let mut accumulator = 0.0_f32;
+    let mut pending_input = InputState::default();
 
     loop {
         if is_key_pressed(KeyCode::L) {
@@ -37,20 +38,15 @@ async fn main() {
             sound_bank.toggle_mute();
         }
 
-        let mut frame_input = read_input();
+        let frame_input = read_input();
+        pending_input.merge_frame(&frame_input);
+
         let frame_dt = get_frame_time().min(0.05);
         accumulator += frame_dt;
 
         while accumulator >= FIXED_DT {
-            state.step(&frame_input, FIXED_DT);
-            frame_input.left_pressed = false;
-            frame_input.right_pressed = false;
-            frame_input.up_pressed = false;
-            frame_input.down_pressed = false;
-            frame_input.jump_pressed = false;
-            frame_input.fire_pressed = false;
-            frame_input.confirm_pressed = false;
-            frame_input.restart_pressed = false;
+            state.step(&pending_input, FIXED_DT);
+            pending_input.clear_presses();
             accumulator -= FIXED_DT;
         }
 
