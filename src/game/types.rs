@@ -16,14 +16,16 @@ impl StageId {
     pub const WORLD_1_3: Self = Self { world: 1, stage: 3 };
     pub const WORLD_1_4: Self = Self { world: 1, stage: 4 };
     pub const WORLD_8_4: Self = Self { world: 8, stage: 4 };
+    pub const WORLD_9_1: Self = Self { world: 9, stage: 1 };
+    pub const WORLD_9_4: Self = Self { world: 9, stage: 4 };
 
     pub const fn new(world: u8, stage: u8) -> Self {
         Self { world, stage }
     }
 
     pub fn all() -> Vec<Self> {
-        let mut stages = Vec::with_capacity(32);
-        for world in 1..=8 {
+        let mut stages = Vec::with_capacity(36);
+        for world in 1..=9 {
             for stage in 1..=4 {
                 stages.push(Self::new(world, stage));
             }
@@ -36,14 +38,14 @@ impl StageId {
     }
 
     pub fn is_final_castle(self) -> bool {
-        self.world == 8 && self.stage == 4
+        self.world == 9 && self.stage == 4
     }
 
     pub fn next(self) -> Option<Self> {
         if self.stage < 4 {
             return Some(Self::new(self.world, self.stage + 1));
         }
-        if self.world < 8 {
+        if self.world < 9 {
             return Some(Self::new(self.world + 1, 1));
         }
         None
@@ -60,12 +62,12 @@ impl StageId {
     }
 
     pub fn cycle_world_next(self) -> Self {
-        let next_world = if self.world >= 8 { 1 } else { self.world + 1 };
+        let next_world = if self.world >= 9 { 1 } else { self.world + 1 };
         Self::new(next_world, self.stage)
     }
 
     pub fn cycle_world_prev(self) -> Self {
-        let prev_world = if self.world <= 1 { 8 } else { self.world - 1 };
+        let prev_world = if self.world <= 1 { 9 } else { self.world - 1 };
         Self::new(prev_world, self.stage)
     }
 }
@@ -78,6 +80,7 @@ pub enum StageTheme {
     Castle,
     Underwater,
     Night,
+    Starlight,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -86,6 +89,7 @@ pub enum BgmTrack {
     Underground,
     Underwater,
     Castle,
+    Starlight,
 }
 
 impl StageTheme {
@@ -99,6 +103,7 @@ impl StageTheme {
             StageTheme::Underground => BgmTrack::Underground,
             StageTheme::Underwater => BgmTrack::Underwater,
             StageTheme::Castle => BgmTrack::Castle,
+            StageTheme::Starlight => BgmTrack::Starlight,
         }
     }
 }
@@ -230,6 +235,7 @@ impl InputState {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SoundEvent {
     Jump,
+    Spring,
     Coin,
     Bump,
     BrickBreak,

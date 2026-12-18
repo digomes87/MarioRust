@@ -10,6 +10,7 @@ pub const SUPER_HEIGHT: f32 = 30.0;
 const COYOTE_TIME: f32 = 0.08;
 const JUMP_BUFFER_TIME: f32 = 0.09;
 const INVULNERABLE_DURATION: f32 = 2.0;
+const STAR_POWER_DURATION: f32 = 8.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlayerSize {
@@ -37,6 +38,7 @@ pub struct Player {
     pub on_ground: bool,
     pub skidding: bool,
     pub invulnerable_timer: f32,
+    pub star_timer: f32,
     pub coyote_timer: f32,
     pub jump_buffer_timer: f32,
     pub anim_timer: f32,
@@ -53,6 +55,7 @@ impl Player {
             on_ground: false,
             skidding: false,
             invulnerable_timer: 0.0,
+            star_timer: 0.0,
             coyote_timer: 0.0,
             jump_buffer_timer: 0.0,
             anim_timer: 0.0,
@@ -69,7 +72,15 @@ impl Player {
     }
 
     pub fn is_invulnerable(&self) -> bool {
-        self.invulnerable_timer > 0.0
+        self.invulnerable_timer > 0.0 || self.star_timer > 0.0
+    }
+
+    pub fn has_star_power(&self) -> bool {
+        self.star_timer > 0.0
+    }
+
+    pub fn activate_star_power(&mut self) {
+        self.star_timer = STAR_POWER_DURATION;
     }
 
     pub fn grow(&mut self) -> bool {
@@ -107,6 +118,9 @@ impl Player {
         if self.invulnerable_timer > 0.0 {
             self.invulnerable_timer = (self.invulnerable_timer - dt).max(0.0);
         }
+        if self.star_timer > 0.0 {
+            self.star_timer = (self.star_timer - dt).max(0.0);
+        }
         if self.on_ground {
             self.coyote_timer = COYOTE_TIME;
             self.stomp_combo = 0;
@@ -118,7 +132,14 @@ impl Player {
         }
     }
 
-    pub fn apply_input(&mut self, input: &InputState, underwater: bool, dt: f32) -> bool {
+    pub fn apply_input(
+        &mut self,
+        input: &InputState,
+        underwater: bool,
+        low_gravity: bool,
+        on_ice: bool,
+        dt: f32,
+    ) -> bool {
         if underwater {
             return self.apply_underwater_input(input, dt);
         }
@@ -128,12 +149,14 @@ impl Player {
             _ => 0.0,
         };
 
+        let star_boost = if self.has_star_power() { 1.18 } else { 1.0 };
         let max_speed = if input.run {
-            RUN_MAX_SPEED
+            RUN_MAX_SPEED * star_boost
         } else {
-            WALK_MAX_SPEED
+            WALK_MAX_SPEED * star_boost
         };
 
+        let friction_scale = if on_ice { 0.22 } else { 1.0 };
         self.skidding = false;
         if move_dir != 0.0 {
             let opposing = self.vel.x != 0.0 && self.vel.x.signum() != move_dir;
@@ -141,14 +164,14 @@ impl Player {
                 AIR_ACCEL
             } else if opposing {
                 self.skidding = true;
-                SKID_DECEL
+                SKID_DECEL * friction_scale
             } else {
-                GROUND_ACCEL
+                GROUND_ACCEL * if on_ice { 0.55 } else { 1.0 }
             };
 
             self.vel.x += move_dir * accel * dt;
             if self.vel.x.abs() > max_speed {
-                let drag = GROUND_FRICTION * dt;
+                let drag = GROUND_FRICTION * friction_scale * dt;
                 if self.vel.x > max_speed {
                     self.vel.x = (self.vel.x - drag).max(max_speed);
                 } else {
@@ -163,7 +186,7 @@ impl Player {
                 };
             }
         } else if self.on_ground {
-            let drag = GROUND_FRICTION * dt;
+            let drag = GROUND_FRICTION * friction_scale * dt;
             if self.vel.x.abs() <= drag {
                 self.vel.x = 0.0;
             } else {
@@ -185,12 +208,18 @@ impl Player {
             jumped = true;
         }
 
+        let gravity_scale = if low_gravity { 0.56 } else { 1.0 };
         let gravity = if self.vel.y < 0.0 && input.jump_held {
-            GRAVITY_HOLD_JUMP
+            GRAVITY_HOLD_JUMP * gravity_scale
         } else {
-            GRAVITY_FALL
+            GRAVITY_FALL * gravity_scale
         };
-        self.vel.y = (self.vel.y + gravity * dt).min(MAX_FALL_SPEED);
+        let fall_cap = if low_gravity {
+            MAX_FALL_SPEED * 0.72
+        } else {
+            MAX_FALL_SPEED
+        };
+        self.vel.y = (self.vel.y + gravity * dt).min(fall_cap);
 
         if self.on_ground && self.vel.x.abs() > 4.0 {
             self.anim_timer += dt * (4.0 + self.vel.x.abs() * 0.08);

@@ -261,6 +261,20 @@ impl LevelBuilder {
         self
     }
 
+    pub fn low_gravity(&mut self, enabled: bool) -> &mut Self {
+        self.level.low_gravity = enabled;
+        self
+    }
+
+    pub fn spring(&mut self, tx: usize, ty: usize) -> &mut Self {
+        self.level.set_tile(tx, ty, TileKind::Spring);
+        self
+    }
+
+    pub fn ice_row(&mut self, cols: Range<usize>, ty: usize) -> &mut Self {
+        self.row(cols, ty, TileKind::Ice)
+    }
+
     pub fn build(self) -> Level {
         self.level
     }

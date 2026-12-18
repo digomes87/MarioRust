@@ -12,6 +12,7 @@ const SKY_BLUE: Color = Color::from_rgba(92, 148, 252, 255);
 const DARK_BG: Color = Color::from_rgba(8, 8, 12, 255);
 const NIGHT_BG: Color = Color::from_rgba(12, 18, 46, 255);
 const WATER_BG: Color = Color::from_rgba(24, 72, 168, 255);
+const STARLIGHT_BG: Color = Color::from_rgba(18, 8, 44, 255);
 
 pub fn draw_world(state: &GameState, atlas: &SpriteAtlas) {
     let bg = match state.level.theme {
@@ -19,6 +20,7 @@ pub fn draw_world(state: &GameState, atlas: &SpriteAtlas) {
         StageTheme::Underground | StageTheme::Castle => DARK_BG,
         StageTheme::Night => NIGHT_BG,
         StageTheme::Underwater => WATER_BG,
+        StageTheme::Starlight => STARLIGHT_BG,
     };
     clear_background(bg);
 
@@ -32,6 +34,9 @@ pub fn draw_world(state: &GameState, atlas: &SpriteAtlas) {
     };
     set_camera(&camera);
 
+    if state.level.theme == StageTheme::Starlight {
+        draw_starlight_backdrop(state.camera_x, state.elapsed_time);
+    }
     draw_scenery(&state.level, state.camera_x);
     if state.level.has_castle {
         draw_castle(&state.level);
@@ -54,6 +59,36 @@ pub fn draw_world(state: &GameState, atlas: &SpriteAtlas) {
     draw_floating_scores(&state.level);
 
     set_default_camera();
+}
+
+fn draw_starlight_backdrop(camera_x: f32, elapsed: f32) {
+    let base_x = camera_x.floor();
+    for i in 0..38_u32 {
+        let sx = ((i.wrapping_mul(73) + 19) % 320) as f32;
+        let sy = ((i.wrapping_mul(41) + 11) % 200) as f32;
+        let parallax_x = base_x + ((sx - camera_x * 0.15).rem_euclid(VIEWPORT_WIDTH));
+        let twinkle = ((elapsed * 3.5 + i as f32 * 0.7).sin() * 0.5 + 0.5) * 180.0 + 75.0;
+        let size = if i.is_multiple_of(5) { 2.0 } else { 1.2 };
+        draw_rectangle(
+            parallax_x,
+            sy,
+            size,
+            size,
+            Color::from_rgba(220, 232, 255, twinkle as u8),
+        );
+    }
+
+    let planet_x = base_x + ((230.0 - camera_x * 0.08).rem_euclid(VIEWPORT_WIDTH + 80.0)) - 40.0;
+    draw_circle(planet_x, 56.0, 18.0, Color::from_rgba(104, 52, 168, 255));
+    draw_circle(planet_x - 5.0, 51.0, 12.0, Color::from_rgba(148, 84, 212, 255));
+    draw_line(
+        planet_x - 30.0,
+        62.0,
+        planet_x + 30.0,
+        50.0,
+        3.0,
+        Color::from_rgba(116, 228, 248, 200),
+    );
 }
 
 fn draw_scenery(level: &Level, camera_x: f32) {
@@ -216,6 +251,11 @@ fn draw_tile(
             Color::from_rgba(176, 176, 184, 255),
             Color::from_rgba(44, 44, 52, 255),
         ),
+        StageTheme::Starlight => (
+            Color::from_rgba(74, 44, 148, 255),
+            Color::from_rgba(128, 92, 224, 255),
+            Color::from_rgba(28, 14, 68, 255),
+        ),
         _ => (
             Color::from_rgba(184, 80, 32, 255),
             Color::from_rgba(216, 112, 56, 255),
@@ -243,7 +283,10 @@ fn draw_tile(
             draw_line(x + 8.0, y + 8.0, x + 8.0, y + 12.0, 1.0, ground_line);
             draw_line(x + 4.0, y + 12.0, x + 4.0, y + 16.0, 1.0, ground_line);
         }
-        TileKind::QuestionCoin | TileKind::QuestionPowerUp | TileKind::QuestionMultiCoin(_) => {
+        TileKind::QuestionCoin
+        | TileKind::QuestionPowerUp
+        | TileKind::QuestionStar
+        | TileKind::QuestionMultiCoin(_) => {
             let pulse = (elapsed * 5.0).sin() * 0.5 + 0.5;
             let gold = Color::from_rgba(
                 (230.0 + pulse * 24.0) as u8,
@@ -441,6 +484,19 @@ fn draw_tile(
             draw_rectangle(x + 9.0, y + 8.0, 5.0, 5.0, Color::from_rgba(248, 140, 172, 255));
             draw_rectangle_lines(x, y, TILE_SIZE, TILE_SIZE, 1.0, Color::from_rgba(128, 28, 64, 255));
         }
+        TileKind::Spring => {
+            draw_rectangle(x + 1.0, y, TILE_SIZE - 2.0, 4.0, Color::from_rgba(236, 52, 40, 255));
+            draw_rectangle(x + 1.0, y + 12.0, TILE_SIZE - 2.0, 4.0, Color::from_rgba(236, 52, 40, 255));
+            let coil = Color::from_rgba(252, 216, 68, 255);
+            draw_line(x + 3.0, y + 4.0, x + 13.0, y + 8.0, 2.0, coil);
+            draw_line(x + 13.0, y + 8.0, x + 3.0, y + 12.0, 2.0, coil);
+        }
+        TileKind::Ice => {
+            draw_rectangle(x, y, TILE_SIZE, TILE_SIZE, Color::from_rgba(116, 212, 248, 255));
+            draw_rectangle(x + 2.0, y + 2.0, 8.0, 3.0, Color::from_rgba(224, 250, 255, 255));
+            draw_rectangle(x + 9.0, y + 8.0, 5.0, 3.0, Color::from_rgba(184, 238, 255, 255));
+            draw_rectangle_lines(x, y, TILE_SIZE, TILE_SIZE, 1.0, Color::from_rgba(44, 132, 188, 255));
+        }
     }
 }
 
@@ -602,6 +658,13 @@ fn draw_items(state: &GameState, atlas: &SpriteAtlas) {
                     &atlas.fire_flower_2
                 }
             }
+            ItemKind::SuperStar => {
+                if (item.anim_timer as usize).is_multiple_of(2) {
+                    &atlas.star_1
+                } else {
+                    &atlas.star_2
+                }
+            }
         };
         draw_texture_ex(
             texture,
@@ -724,7 +787,7 @@ fn draw_player(state: &GameState, atlas: &SpriteAtlas) {
         return;
     }
 
-    if state.player.is_invulnerable() {
+    if state.player.invulnerable_timer > 0.0 && !state.player.has_star_power() {
         let blink = ((state.elapsed_time * 20.0) as u32).is_multiple_of(2);
         if blink {
             return;
@@ -754,12 +817,23 @@ fn draw_player(state: &GameState, atlas: &SpriteAtlas) {
     let draw_w = 16.0;
     let draw_x = state.player.rect.x - (draw_w - state.player.rect.w) * 0.5;
     let flip_x = state.player.facing == Direction::Left;
+    let tint = if state.player.has_star_power() {
+        let phase = ((state.elapsed_time * 18.0) as usize) % 4;
+        match phase {
+            0 => Color::from_rgba(255, 240, 100, 255),
+            1 => Color::from_rgba(120, 248, 255, 255),
+            2 => Color::from_rgba(255, 132, 224, 255),
+            _ => Color::from_rgba(150, 255, 150, 255),
+        }
+    } else {
+        WHITE
+    };
 
     draw_texture_ex(
         texture,
         draw_x,
         state.player.rect.y,
-        WHITE,
+        tint,
         DrawTextureParams {
             dest_size: Some(Vec2::new(draw_w, state.player.rect.h)),
             flip_x,

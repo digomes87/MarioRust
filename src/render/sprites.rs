@@ -37,6 +37,8 @@ pub struct SpriteAtlas {
     pub hammer_bro: Texture2D,
     pub bullet_bill: Texture2D,
     pub hammer: Texture2D,
+    pub star_1: Texture2D,
+    pub star_2: Texture2D,
     pub coin: Texture2D,
 }
 
@@ -79,6 +81,8 @@ impl SpriteAtlas {
             hammer_bro: make_texture(HAMMER_BRO_SPRITE, koopa_palette),
             bullet_bill: make_texture(BULLET_BILL_SPRITE, bullet_palette),
             hammer: make_texture(HAMMER_SPRITE, axe_palette),
+            star_1: make_texture(STAR_SPRITE, star_palette_a),
+            star_2: make_texture(STAR_SPRITE, star_palette_b),
             coin: make_texture(COIN_SPRITE, coin_palette),
         }
     }
@@ -265,6 +269,26 @@ fn bullet_palette(ch: u8) -> Option<[u8; 4]> {
         b'K' => Some([28, 28, 34, 255]),
         b'G' => Some([88, 92, 108, 255]),
         b'W' => Some([252, 252, 252, 255]),
+        _ => None,
+    }
+}
+
+fn star_palette_a(ch: u8) -> Option<[u8; 4]> {
+    match ch {
+        b'Y' => Some([252, 224, 52, 255]),
+        b'O' => Some([232, 148, 24, 255]),
+        b'W' => Some([255, 252, 220, 255]),
+        b'K' => Some([24, 24, 24, 255]),
+        _ => None,
+    }
+}
+
+fn star_palette_b(ch: u8) -> Option<[u8; 4]> {
+    match ch {
+        b'Y' => Some([140, 244, 252, 255]),
+        b'O' => Some([252, 116, 212, 255]),
+        b'W' => Some([255, 255, 255, 255]),
+        b'K' => Some([24, 24, 24, 255]),
         _ => None,
     }
 }
@@ -935,4 +959,23 @@ const HAMMER_SPRITE: &[&str] = &[
     "....HH....",
     "....HH....",
     "....HH....",
+];
+
+const STAR_SPRITE: &[&str] = &[
+    ".......OO.......",
+    "......OYYO......",
+    "......OYYO......",
+    ".....OYYYYO.....",
+    ".OOOOYYYYYYOOOO.",
+    "OYYYYWWWWWWYYYYO",
+    ".OYYYWWKKWWYYYO.",
+    "..OYYWKWKWWYYO..",
+    "...OYYWWWWYYO...",
+    "...OYYYYYYYYO...",
+    "..OYYYYYYYYYYO..",
+    "..OYYYYOOYYYYO..",
+    ".OYYYYO..OYYYYO.",
+    ".OYYYO....OYYYO.",
+    "..OOO......OOO..",
+    "................",
 ];
